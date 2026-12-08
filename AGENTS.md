@@ -20,7 +20,7 @@
 
 ## 설계와 구현
 
-- 확정한 방향은 [초기 설계](docs/planning/frontend-design.md), 순서·상태는 [로드맵](docs/planning/roadmap.md)을 확인한다. 아직 앱 코드는 없으므로 실행 명령을 추측하지 않는다.
+- 확정한 방향은 [초기 설계](docs/planning/frontend-design.md), 순서·상태는 [로드맵](docs/planning/roadmap.md)을 확인한다. 실행 명령은 README·package.json을 기준으로 확인하고 작성된 명령과 실제 실행 검증 결과를 구분한다.
 - 단일 SPA를 기능별 모듈로 구성한다. `app`은 앱 구성, `pages`는 화면 조합, `features`는 기능, `shared`는 기능에 종속되지 않는 공통 코드를 담당한다.
 - `shared`가 Feature 내부 구현에 의존하지 않게 한다. 기능 간 결합은 페이지 조합·필요한 공개 API로 해결하고, 순환 의존을 피한다.
 - 빈 계층·범용 엔진·인터페이스를 미리 만들지 않는다. 추상화와 의존성은 실제 변경·재사용·검증 필요로 판단한다.

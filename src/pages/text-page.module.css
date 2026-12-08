@@ -1,0 +1,33 @@
+.page {
+  max-width: 720px;
+  padding-block: clamp(4rem, 10vw, 8rem);
+}
+
+.eyebrow {
+  color: var(--color-accent);
+  font-size: 0.75rem;
+  letter-spacing: 0.18em;
+  font-weight: 700;
+}
+
+.page h1 {
+  font-size: clamp(2rem, 4vw, 3.5rem);
+  letter-spacing: -0.055em;
+  line-height: 1.4;
+  margin-block: 1.5rem 2.5rem;
+}
+
+.page p:not(.eyebrow) {
+  color: var(--color-muted);
+  line-height: 1.9;
+  word-break: keep-all;
+}
+
+.page a {
+  display: inline-flex;
+  gap: 1.5rem;
+  margin-top: 2rem;
+  padding-block: 0.6rem;
+  text-decoration: none;
+  border-bottom: 1px solid currentColor;
+}
