@@ -1,8 +1,11 @@
+import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router';
 import { HomePage } from '../pages/home/HomePage';
 import { AboutPage } from '../pages/about/AboutPage';
 import { NotFoundPage } from '../pages/not-found/NotFoundPage';
 import { AppShell } from './layout/AppShell';
+
+const ShelfPage = lazy(() => import('../pages/shelf/ShelfPage'));
 
 export function AppRoutes() {
   return (
@@ -10,6 +13,7 @@ export function AppRoutes() {
       <Route element={<AppShell />}>
         <Route index element={<HomePage />} />
         <Route path="about" element={<AboutPage />} />
+        <Route path="shelf" element={<Suspense fallback={<p role="status">서재를 열고 있어요…</p>}><ShelfPage /></Suspense>} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

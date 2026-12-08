@@ -4,7 +4,7 @@
 
 ## 현재 상태
 
-FE-0 기반 구축과 실행 검증을 마치고 사용자 검토를 기다리고 있다. 앱 진입점·화면 이동·공통 스타일·Provider와 검증 도구를 구성했다. 린트·타입 검사·컴포넌트 테스트·빌드는 에이전트 환경에서 통과했고, Chromium E2E는 사용자 일반 PowerShell에서 정상 종료를 확인했다. [FE-0 검증 기록](docs/planning/feature-fe-0-foundation.md)을 참고한다.
+FE-0 완료 후 FE-1 회전형 3D 책장 프로토타입을 구현했다. `/shelf`에서 4면 회전·책등 미리보기·책 꺼내기·정보 패널·일반 목록을 사용할 수 있다. 도서는 가상 데이터이며 실제 API·인증·저장은 없다. 에이전트의 타입·린트·Vitest·빌드·Chrome 검증을 마쳤고 사용자 환경의 최종 E2E·시각 검토를 기다린다. [FE-1 검증 기록](docs/planning/feature-fe-1-bookshelf.md)을 참고한다.
 
 ## 개발 환경과 명령
 
@@ -15,7 +15,7 @@ npm ci
 npm run dev
 ```
 
-개발 주소는 `http://127.0.0.1:5173`이다. 포트를 이미 사용 중이면 다른 주소로 자동 변경하지 않고 실패한다. 현재 화면은 홈(`/`), 소개(`/about`), 없는 주소 안내이며 백엔드를 호출하지 않는다. `/api` 프록시는 로컬 백엔드 `http://localhost:8080`으로 연결하도록 구성했다.
+개발 주소는 `http://127.0.0.1:5173`이다. 포트를 이미 사용 중이면 다른 주소로 자동 변경하지 않고 실패한다. 현재 화면은 홈(`/`), 체험 서재(`/shelf`), 소개(`/about`), 없는 주소 안내이며 백엔드를 호출하지 않는다. `/api` 프록시는 로컬 백엔드 `http://localhost:8080`으로 연결하도록 구성했다.
 
 ```powershell
 npm run check
@@ -36,12 +36,13 @@ package-lock.json에 기록한 의존성 버전을 `npm ci`로 설치한다. Pla
 src/
 ├── app/            # 라우터·Provider·공통 레이아웃
 ├── pages/          # 홈·소개·없는 주소 화면
+├── features/bookshelf/ # 도서 모델·배치·상호작용·3D 표현
 ├── shared/styles/ # 디자인 변수·전역 스타일
 └── test/           # 공통 테스트 정리
 e2e/                # 빌드 결과를 대상으로 하는 브라우저 테스트
 ```
 
-features 디렉터리와 3D·인증 패키지는 해당 기능을 구현할 때 추가한다. 초기 홈의 책 그림은 CSS 장식이며 FE-1의 3D 책장 구현과 구분한다.
+홈의 책 그림은 CSS 장식이고 `/shelf`는 Three.js·React Three Fiber 기반 실제 3D다. 서재 화면과 3D 코드는 지연 로딩하며 홈에서는 3D 번들을 요청하지 않는다. 일반 목록으로도 같은 도서를 탐색할 수 있고 WebGL 불가 시 목록·정보를 유지한다. 8·72·160권 표본과 도서 묶음 전환을 제공하며 실제 등록 제한을 의미하지 않는다.
 
 ## 확정한 기술 방향
 
@@ -63,5 +64,8 @@ features 디렉터리와 3D·인증 패키지는 해당 기능을 구현할 때 
 - [현재 앱 구조](docs/architecture/frontend-foundation.md)
 - [FE-0 범위·검증 기록](docs/planning/feature-fe-0-foundation.md)
 - [FE-0 React·TypeScript 학습](docs/learning/fe-0-foundation.md)
+- [FE-1 범위·검증 기록](docs/planning/feature-fe-1-bookshelf.md)
+- [책장 구조](docs/architecture/bookshelf-prototype.md)
+- [FE-1 React·TypeScript 학습](docs/learning/fe-1-bookshelf.md)
 
 Feature별 범위를 합의한 뒤 세부 설계·구현·검증과 브랜치 생성·로컬 커밋은 에이전트가 수행한다. Feature 완료 시 커밋 목록·주요 변경·검증 결과를 보고하고 사용자 검토 후 다음 단계 진행 여부를 결정한다. Push·PR 생성·Merge는 사용자가 직접 수행한다. 세부 Git 원칙은 [AGENTS.md](AGENTS.md)를 따른다.

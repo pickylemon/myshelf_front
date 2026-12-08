@@ -1,6 +1,6 @@
 # 프론트엔드 기반 구조
 
-> FE-0의 현재 구현을 설명한다. 인증·3D·실제 서재 API는 아직 없다.
+> FE-0에서 만든 공통 기반을 설명한다. FE-1 책장은 [별도 구조 문서](bookshelf-prototype.md)를 따른다. 인증·실제 서재 API는 아직 없다.
 
 ## 진입점과 의존 방향
 
@@ -11,14 +11,14 @@ main.tsx
       → BrowserRouter
         → AppRoutes
           → AppShell (header / navigation / Outlet / footer)
-            → HomePage / AboutPage / NotFoundPage
+            → HomePage / AboutPage / NotFoundPage / ShelfPage (lazy)
 ```
 
 - [main.tsx](../../src/main.tsx)는 DOM의 root를 확인한 뒤 앱을 마운트하고 공통 CSS를 불러온다.
 - [AppProviders](../../src/app/AppProviders.tsx)는 앱 인스턴스마다 QueryClient를 생성·유지한다. 아직 실제 서버 조회는 없으며 API별 정책은 후속 Feature에서 정한다.
 - [AppRoutes](../../src/app/AppRoutes.tsx)는 URL과 페이지를 연결한다. 인증 경계·로그인 상태를 미리 만들지 않았다.
 - [AppShell](../../src/app/layout/AppShell.tsx)은 레이아웃·현재 메뉴·문서 제목·화면 이동 후 본문 포커스를 담당한다.
-- pages는 콘텐츠, shared/styles는 디자인 변수·전역 스타일을 담당한다. features는 첫 기능이 생길 때 추가한다.
+- pages는 콘텐츠 조합, shared/styles는 디자인 변수·전역 스타일을 담당한다. FE-1에서 추가한 features/bookshelf는 책장 모델·UI·3D를 담당한다.
 
 ## 화면·스타일
 
@@ -26,6 +26,7 @@ main.tsx
 |---|---|
 | `/` | 서비스 소개와 CSS 책장 장식 |
 | `/about` | MyShelf 소개 |
+| `/shelf` | FE-1의 가상 도서 3D 책장·일반 목록·정보 패널 |
 | 그 외 | 없는 주소 안내·홈 복귀 링크 |
 
 컴포넌트 스타일은 CSS Modules, 공통 색·글꼴은 [tokens.css](../../src/shared/styles/tokens.css)로 관리한다. 본문 건너뛰기·focus-visible·reduced-motion 스타일을 제공한다. CSS 장식은 실제 도서·3D 책장과 구분하며 접근성 트리에서는 제외한다.

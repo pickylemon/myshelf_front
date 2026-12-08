@@ -1,9 +1,10 @@
 # 프론트엔드 초기 설계
 
-> 상태: 초기 방향 합의. FE-0 구현·실행 검증 완료, 사용자 검토 대기.
+> 상태: 초기 방향 합의. FE-0 완료, FE-1 구현·검증 진행.
 > 이 문서는 목표 설계다. 현행 백엔드와 앞으로 필요한 변경을 구분한다.
 > 실제 구현 진행과 검증 상태는 [로드맵](roadmap.md)과 [FE-0 문서](feature-fe-0-foundation.md)를 기준으로 확인한다.
 > 현재 코드 구조는 [프론트엔드 기반 구조](../architecture/frontend-foundation.md)에 기록한다.
+> 3D 책장의 실제 구조·진행 상태는 [책장 구조](../architecture/bookshelf-prototype.md)와 [FE-1 기록](feature-fe-1-bookshelf.md)을 따른다.
 
 ## 1. 개발 방향
 

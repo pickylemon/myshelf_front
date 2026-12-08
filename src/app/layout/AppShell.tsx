@@ -11,6 +11,7 @@ export function AppShell() {
     const titles: Record<string, string> = {
       '/': '나만의 작은 서재',
       '/about': 'MyShelf 소개',
+      '/shelf': '취향이 머무는 책장',
     };
     document.title = `MyShelf — ${titles[pathname] ?? '페이지를 찾을 수 없습니다'}`;
 
@@ -32,6 +33,7 @@ export function AppShell() {
         </Link>
         <nav className={styles.navigation} aria-label="주 메뉴">
           <NavLink to="/" end>홈</NavLink>
+          <NavLink to="/shelf">내 서재</NavLink>
           <NavLink to="/about">MyShelf 소개</NavLink>
         </nav>
       </header>
