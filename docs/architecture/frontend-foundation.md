@@ -1,0 +1,42 @@
+# 프론트엔드 기반 구조
+
+> FE-0의 현재 구현을 설명한다. 인증·3D·실제 서재 API는 아직 없다.
+
+## 진입점과 의존 방향
+
+```text
+main.tsx
+  → StrictMode
+    → AppProviders (QueryClientProvider)
+      → BrowserRouter
+        → AppRoutes
+          → AppShell (header / navigation / Outlet / footer)
+            → HomePage / AboutPage / NotFoundPage
+```
+
+- [main.tsx](../../src/main.tsx)는 DOM의 root를 확인한 뒤 앱을 마운트하고 공통 CSS를 불러온다.
+- [AppProviders](../../src/app/AppProviders.tsx)는 앱 인스턴스마다 QueryClient를 생성·유지한다. 아직 실제 서버 조회는 없으며 API별 정책은 후속 Feature에서 정한다.
+- [AppRoutes](../../src/app/AppRoutes.tsx)는 URL과 페이지를 연결한다. 인증 경계·로그인 상태를 미리 만들지 않았다.
+- [AppShell](../../src/app/layout/AppShell.tsx)은 레이아웃·현재 메뉴·문서 제목·화면 이동 후 본문 포커스를 담당한다.
+- pages는 콘텐츠, shared/styles는 디자인 변수·전역 스타일을 담당한다. features는 첫 기능이 생길 때 추가한다.
+
+## 화면·스타일
+
+| 경로 | 콘텐츠 |
+|---|---|
+| `/` | 서비스 소개와 CSS 책장 장식 |
+| `/about` | MyShelf 소개 |
+| 그 외 | 없는 주소 안내·홈 복귀 링크 |
+
+컴포넌트 스타일은 CSS Modules, 공통 색·글꼴은 [tokens.css](../../src/shared/styles/tokens.css)로 관리한다. 본문 건너뛰기·focus-visible·reduced-motion 스타일을 제공한다. CSS 장식은 실제 도서·3D 책장과 구분하며 접근성 트리에서는 제외한다.
+
+## 실행·검증 경계
+
+- Node.js 24·npm을 사용하고 package-lock.json으로 의존성을 재현한다. 실제 버전은 lockfile을 기준으로 확인한다.
+- 앱·Node 설정·E2E의 TypeScript 검사 범위를 분리한다. E2E는 page.evaluate의 브라우저 문맥 때문에 Node와 DOM 타입을 함께 사용한다.
+- Vitest·React Testing Library·jsdom은 라우팅·포커스·Provider 캐시를 검사한다.
+- Playwright는 Chromium으로 빌드 산출물을 검증한다. 전용 preview 서버 127.0.0.1:4173을 직접 시작하고 정리하며, 기존 서버를 재사용하지 않는다.
+- 개발은 127.0.0.1:5173이다. /api 프록시는 접두사를 제거해 localhost:8080으로 보내도록 구성했지만 현재 화면에서 호출하지 않으며 백엔드 연동은 검증하지 않았다.
+- 운영 SPA 경로의 index.html fallback·HTTPS·쿠키·실제 API 연결은 후속 범위다. Vite preview는 운영 서버가 아니다.
+
+실행 명령은 [README](../../README.md), 검증 결과와 한계는 [FE-0 기록](../planning/feature-fe-0-foundation.md)을 따른다.

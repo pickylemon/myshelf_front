@@ -1,6 +1,6 @@
 # FE-0 학습 — 앱의 진입점·화면·공통 상태
 
-> 구현 초안 기준. 패키지 설치·타입 검사·실행 검증은 네트워크 설정 반영 후 수행할 예정이다.
+> FE-0 구현 기준. 타입 검사·Vitest와 사용자 일반 PowerShell의 Chromium E2E 검증을 완료했다.
 
 ## 1. TSX와 컴포넌트
 
@@ -30,7 +30,7 @@ export function AppProviders({ children }: PropsWithChildren) {
 
 Provider가 유지되는 동안 같은 인스턴스를 사용하고, 서로 다른 Provider는 캐시를 공유하지 않게 했다. 개발 모드의 StrictMode는 초기화 함수를 추가 호출할 수 있으므로 초기화에 네트워크 요청 같은 부수 효과를 넣지 않는다.
 
-참조: [AppProviders.test.tsx](../../src/app/AppProviders.test.tsx)의 캐시 유지·인스턴스 분리 테스트. 아직 실행 전이다.
+참조: [AppProviders.test.tsx](../../src/app/AppProviders.test.tsx)의 캐시 유지·인스턴스 분리 테스트.
 
 ## 4. 레이아웃 라우트와 Outlet
 
@@ -58,6 +58,20 @@ Provider가 유지되는 동안 같은 인스턴스를 사용하고, 서로 다�
 
 ## 7. 컴파일과 타입 검사는 별개
 
-Vite의 TypeScript 변환만으로 타입 안전성이 검증되지는 않는다. `typecheck`는 앱·설정 파일을 tsc로 검사하고, `build`는 타입 검사 후 Vite 번들을 생성하도록 구성했다.
+Vite의 TypeScript 변환만으로 타입 안전성이 검증되지는 않는다. `typecheck`는 앱·설정·E2E 파일을 tsc로 검사하고, `build`는 타입 검사 후 Vite 번들을 생성하도록 구성했다.
 
-참조: [package.json](../../package.json)의 `typecheck`·`build`, [tsconfig.app.json](../../tsconfig.app.json)의 strict·noUncheckedIndexedAccess·exactOptionalPropertyTypes. 타입 검사는 아직 실행 전이다.
+참조: [package.json](../../package.json)의 `typecheck`·`build`, [tsconfig.app.json](../../tsconfig.app.json)의 strict·noUncheckedIndexedAccess·exactOptionalPropertyTypes.
+
+## 8. E2E의 Node·브라우저 실행 문맥
+
+Playwright 테스트 자체는 Node에서 실행하지만 `page.evaluate()`에 전달하는 함수는 브라우저에서 실행한다. 따라서 이 함수 안의 document·window에는 DOM 타입이 필요하다.
+
+초기에는 E2E를 DOM 타입이 없는 Node 설정에 함께 넣어 타입 오류가 발생했다. 앱·Node 설정·E2E의 검사 범위를 분리하고, [tsconfig.e2e.json](../../tsconfig.e2e.json)에 Node와 DOM 타입을 함께 적용했다. 이는 브라우저 전역 객체를 실제 Node 실행 코드에서 사용할 수 있게 만드는 설정은 아니다.
+
+참조: [e2e/app.spec.ts](../../e2e/app.spec.ts)의 `page.evaluate()` 가로 넘침 검사, [tsconfig.node.json](../../tsconfig.node.json), [playwright.config.ts](../../playwright.config.ts).
+
+## 9. 컴포넌트 테스트와 E2E의 차이
+
+Vitest·React Testing Library는 jsdom에서 라우트·포커스·Provider의 동작을 빠르게 검사한다. Chromium E2E는 빌드한 앱을 실제 브라우저로 열어 history·새로고침·키보드·화면 너비를 확인한다. jsdom의 DOM 검사만으로 CSS 배치나 브라우저 동작을 보장하지 않기 때문에 두 검증을 구분했다.
+
+E2E 통과가 시각 디자인의 만족도나 WebGL 성능을 보장하지는 않는다. 화면 검토와 FE-1의 3D 성능 검증은 별도로 진행한다.

@@ -1,6 +1,6 @@
 # FE-0 — 프론트엔드 기반 구축
 
-> 상태: 구현 초안 작성, 의존성 설치·실행 검증 대기.
+> 상태: 구현·실행 검증 완료, 사용자 검토 대기.
 
 ## 범위와 완료 기준
 
@@ -15,7 +15,7 @@ FE-1의 3D·도서 데이터, FE-2의 인증·HTTP 클라이언트·백엔드 AP
 
 ## 구현 선택
 
-- 설치 관리자는 npm, Node.js 주 버전은 24로 고정한다. package-lock.json은 설치 성공 시 생성하고 함께 커밋한다.
+- 설치 관리자는 npm, Node.js 주 버전은 24로 고정한다. 생성한 package-lock.json을 함께 커밋하고 npm ci로 재현한다.
 - React Router의 중첩 레이아웃·Outlet으로 헤더·내비게이션·푸터를 공유한다.
 - 라우트 이동 시 문서 제목과 본문 포커스를 갱신한다. 본문 건너뛰기 링크와 reduced-motion 스타일을 제공한다.
 - QueryClient는 Provider의 lazy state initializer에서 앱 인스턴스당 한 번 생성한다. 인증 Context·API별 재시도·캐시 정책은 현재 필요하지 않아 선행 작성하지 않는다.
@@ -23,21 +23,26 @@ FE-1의 3D·도서 데이터, FE-2의 인증·HTTP 클라이언트·백엔드 AP
 - 단위·컴포넌트 테스트는 Vitest + React Testing Library + jsdom, 실제 브라우저 검증은 Playwright의 Chromium을 사용한다.
 - E2E는 프로덕션 빌드의 preview 서버를 전용 포트 4173에서 실행해 직접 주소 접근·새로고침·history·키보드 복귀·작은 화면 overflow를 검증한다.
 - 개발 서버는 127.0.0.1:5173에 바인딩한다. /api 프록시는 localhost:8080으로 전달하며 백엔드 동작 검증은 후속 범위다.
+- E2E 파일은 Node와 브라우저 evaluate 문맥이 함께 필요하므로 tsconfig.e2e.json으로 분리했다. 일반 Node 설정에는 DOM 타입을 추가하지 않았다.
+- 플러그인 호환성을 확인한 뒤 지원 종료 경고가 발생한 ESLint 9 대신 ESLint 10을 적용했다.
 
-## 현재 검증과 남은 작업
+## 검증 기록 — 2026-12-08
 
-- 로컬 Node v24.14.1·npm 10.9.0 확인. 작업 브랜치 `chore/fe-0-foundation` 생성.
-- 현재 세션에서 npm registry 접근이 `ENOTFOUND registry.npmjs.org`로 실패했다. 사용자 설정 변경 후 재시도도 동일했다.
-- 패키지 설치, lockfile 생성, 타입 검사·린트·Vitest·빌드·Playwright 실행은 아직 수행하지 못했다. 이 초안을 완료 상태로 취급하지 않는다.
-- `node --check`로 eslint.config.js·vite.config.ts·vitest.config.ts·playwright.config.ts·e2e/app.spec.ts의 구문 검사를 통과했다. TSX 컴포넌트의 구문·타입 검사까지 수행한 것은 아니다.
-- Python 일회성 검사로 JSON 파싱·UTF-8 읽기·줄 끝 공백, 로컬 링크 35개·로컬 import 15개, npm script 참조를 확인했다. `git diff --check`도 통과했다.
-- 위 정적 확인은 TypeScript 타입 검사·ESLint·테스트·브라우저 시각 검증을 대신하지 않는다.
+- 에이전트 환경: Windows, Node v24.14.1, npm 10.9.0. 최초 설치에서 npm 내부 오류가 발생해 npm 11.21.3을 일시적으로 사용하여 lockfile을 생성했다. 전역 설정은 변경하지 않았다.
+- 초기 registry 연결 실패 후 네트워크 설정이 반영되어 설치에 성공했다. npm 보안 감사 결과 취약점은 0건이었다.
+- 위 환경에서 `npm run check` 통과: ESLint, Vitest 2파일·3테스트, 앱·Node 설정·E2E 타입 검사, Vite 7.3.8 프로덕션 빌드.
+- 에이전트의 Chrome에서 E2E 2개 시나리오의 검증은 통과했지만 서버 종료 처리가 지연되어, 명령의 정상 종료는 사용자 환경에서 확인했다.
+- **사용자 일반 PowerShell:** npm ci·Chromium 설치 후 `npm run test:e2e`가 **2 passed (3.2s)**로 정상 종료했다. 사용자가 제공한 결과이며 에이전트가 같은 환경에서 실행한 결과와 구분한다.
+- 에이전트의 Chrome 157.0.8103.79에서 빌드 화면을 1440×1000 / 390×844로 캡처했다. 가로 넘침은 모두 false, pageerror는 0건이었다. 이미지로 헤더·본문·책장 장식·푸터 배치를 확인했다.
+- 문서 링크·JSON·줄 끝 공백은 정적 검사로 확인한다. 과거 초기 소스 검사와 실제 실행 검증을 구분한다.
 
-### 네트워크 설정 반영 후 재개
+### 검증 한계와 환경 처리
 
-1. `npm view vite version --fetch-retries=0 --fetch-timeout=15000`으로 실제 연결 확인.
-2. `npm install` 실행. 의존성 호환성을 확인하고 package-lock.json 생성.
-3. `npm run check` 실행, 실패 원인 수정.
-4. `npx playwright install chromium` 실행. 브라우저 다운로드 도메인 접근이 별도로 필요할 수 있다.
-5. `npm run test:e2e` 실행. 시각 점검도 별도로 진행하고 환경·한계를 기록.
-6. README·학습 문서·로드맵에 실제 결과 반영 후 로컬 커밋, 사용자 검토 요청.
+- 샌드박스 내 Chromium 다운로드는 CDN 허용 목록으로 차단됐다. 일반 PowerShell에서 해결할 수 있는 설치·검증은 사용자에게 명령을 안내했다.
+- 환경 확인 중 추가한 브라우저 채널 선택·서버 재사용 옵션은 제거했다. 기본 Chromium·전용 preview 서버·테스트 후 정리 구성을 유지한다.
+- PC·모바일 크기 화면을 확인했지만 실제 모바일 기기·Firefox·WebKit은 검증하지 않았다.
+- 백엔드·인증·API 프록시 동작·3D·GPU 성능·운영 배포는 FE-0 검증 범위가 아니다.
+
+## 결과와 후속
+
+구현 설명은 [현재 앱 구조](../architecture/frontend-foundation.md), 개념은 [FE-0 학습](../learning/fe-0-foundation.md)에 정리한다. FE-1은 사용자 검토와 진행 결정 후 착수한다.
