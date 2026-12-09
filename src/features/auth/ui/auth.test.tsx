@@ -1,5 +1,5 @@
 import { useSyncExternalStore, type PropsWithChildren } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -21,9 +21,42 @@ describe('인증 화면', () => {
   it('복원 중에는 보호 화면이나 로그인 화면을 먼저 보여주지 않는다', () => {
     const session = new AuthSession(vi.fn(), vi.fn(), direct);
     renderAuth(session, '/shelf');
-    expect(screen.getByRole('status').textContent).toContain('로그인 상태를 확인');
+    expect(within(screen.getByRole('main')).getByRole('status').textContent).toContain('로그인 상태를 확인');
     expect(screen.queryByRole('heading', { name: '다시 만나 반가워요.' })).toBeNull();
     expect(screen.queryByRole('heading', { name: '취향이 머무는 책장' })).toBeNull();
+  });
+
+  it('확인 중에는 메뉴 자리에 안내를 보이고 비로그인 홈의 서재 링크는 로그인으로 안내한다', async () => {
+    const session = new AuthSession(vi.fn(), vi.fn().mockRejectedValue(new ApiError(401, undefined)), direct);
+    renderAuth(session, '/');
+    const navigation = within(screen.getByRole('navigation', { name: '주 메뉴' }));
+    expect(navigation.getByRole('status').textContent).toBe('로그인 확인 중…');
+    expect(navigation.queryByRole('link', { name: '내 서재' })).toBeNull();
+    expect(navigation.queryByRole('link', { name: '로그인' })).toBeNull();
+    await act(() => session.restore());
+    expect(navigation.queryByRole('status')).toBeNull();
+    expect(navigation.queryByRole('link', { name: '내 서재' })).toBeNull();
+    expect(navigation.getByRole('link', { name: '로그인' })).toBeTruthy();
+    await userEvent.setup().click(screen.getByRole('link', { name: /내 서재 둘러보기/ }));
+    expect(await screen.findByRole('heading', { name: '다시 만나 반가워요.' })).toBeTruthy();
+  });
+
+  it('확인 실패는 재확인을 제공하고 복원 성공과 로그아웃에 따라 서재 메뉴를 바꾼다', async () => {
+    const send = vi.fn().mockRejectedValueOnce(new TypeError('offline')).mockResolvedValueOnce({
+      accessToken: crypto.randomUUID(), accessTokenExpiresAt: new Date(Date.now() + 60_000).toISOString(),
+    }).mockResolvedValueOnce(undefined);
+    const session = new AuthSession(vi.fn(), send, direct);
+    await session.restore();
+    renderAuth(session, '/about');
+    const navigation = within(screen.getByRole('navigation', { name: '주 메뉴' }));
+    expect(navigation.queryByRole('link', { name: '내 서재' })).toBeNull();
+    const user = userEvent.setup();
+    await user.click(navigation.getByRole('button', { name: '로그인 상태 다시 확인' }));
+    expect(await navigation.findByRole('link', { name: '내 서재' })).toBeTruthy();
+    expect(navigation.queryByRole('link', { name: '로그인' })).toBeNull();
+    await user.click(navigation.getByRole('button', { name: '로그아웃' }));
+    await waitFor(() => expect(navigation.queryByRole('link', { name: '내 서재' })).toBeNull());
+    expect(await navigation.findByRole('link', { name: '로그인' })).toBeTruthy();
   });
 
   it('복원 401 뒤 보호 주소는 로그인으로 이동한다', async () => {

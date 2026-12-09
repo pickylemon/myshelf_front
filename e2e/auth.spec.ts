@@ -7,6 +7,7 @@ test('회원가입·로그인 오류·로그인·새로고침 복원·로그아�
   const password = randomUUID();
   await page.goto('/shelf');
   await expect(page).toHaveURL('/login');
+  await expect(page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '내 서재', exact: true })).toHaveCount(0);
   await page.getByRole('link', { name: '회원가입', exact: true }).click();
   await page.getByLabel('이메일', { exact: true }).fill(email);
   await page.getByLabel('비밀번호', { exact: true }).fill(password);
@@ -20,6 +21,7 @@ test('회원가입·로그인 오류·로그인·새로고침 복원·로그아�
   await page.getByLabel('비밀번호', { exact: true }).fill(password);
   await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page).toHaveURL('/shelf');
+  await expect(page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '내 서재', exact: true })).toBeVisible();
   const before = (await context.cookies()).find(cookie => cookie.name === 'myshelf_refresh');
   expect(before?.httpOnly).toBe(true);
   expect(before?.sameSite).toBe('Lax');
@@ -31,6 +33,7 @@ test('회원가입·로그인 오류·로그인·새로고침 복원·로그아�
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
   await page.getByRole('button', { name: '로그아웃', exact: true }).click();
   await expect(page).toHaveURL('/login');
+  await expect(page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '내 서재', exact: true })).toHaveCount(0);
   await expect.poll(async () => (await context.cookies()).filter(cookie => cookie.name === 'myshelf_refresh').length).toBe(0);
   await page.reload();
   await expect(page.getByRole('heading', { name: '다시 만나 반가워요.' })).toBeVisible();
@@ -62,7 +65,7 @@ test('복원 연결 실패는 로그인 만료와 구분하고 재확인으로 �
   await expect(page.getByRole('heading', { name: '로그인 상태를 확인할 수 없어요.' })).toBeVisible();
   await expect(page).toHaveURL('/shelf');
   offline = false;
-  await page.getByRole('button', { name: '다시 확인' }).click();
+  await page.getByRole('button', { name: '다시 확인', exact: true }).click();
   await expect(page.getByRole('button', { name: '로그아웃', exact: true })).toBeVisible();
 });
 

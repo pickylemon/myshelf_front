@@ -2,8 +2,10 @@ import { useEffect, useRef } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import styles from './AppShell.module.css';
 import { AuthControls } from '../../features/auth/ui/AuthControls';
+import { useAuth } from '../../features/auth/model/context';
 
 export function AppShell() {
+  const { state } = useAuth();
   const { pathname } = useLocation();
   const previousPath = useRef(pathname);
   const mainRef = useRef<HTMLElement>(null);
@@ -36,9 +38,10 @@ export function AppShell() {
         </Link>
         <nav className={styles.navigation} aria-label="주 메뉴">
           <NavLink to="/" end>홈</NavLink>
-          <NavLink to="/shelf">내 서재</NavLink>
+          {state.status === 'authenticated' && <NavLink to="/shelf">내 서재</NavLink>}
+          {state.status === 'checking' && <span className={styles.shelfPlaceholder} aria-hidden="true" />}
           <NavLink to="/about">MyShelf 소개</NavLink>
-          <AuthControls />
+          <div className={styles.authControls}><AuthControls /></div>
         </nav>
       </header>
       <main id="main-content" className={styles.main} ref={mainRef} tabIndex={-1}>

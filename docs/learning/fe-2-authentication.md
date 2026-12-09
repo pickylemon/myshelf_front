@@ -16,6 +16,8 @@ export type AuthStatus = 'checking' | 'anonymous' | 'authenticated' | 'unavailab
 
 `checking`이면 기다리는 화면, `anonymous`면 로그인 화면, `unavailable`이면 확인 실패와 재시도를 제공한다. 서버 연결 실패를 로그아웃으로 오인하지 않는 것도 이 구분 덕분이다. 실제 분기는 [RequireAuth](../../src/features/auth/ui/RequireAuth.tsx)에 있다.
 
+주 메뉴도 같은 상태로 결정한다. [AppShell](../../src/app/layout/AppShell.tsx)의 `state.status === 'authenticated' && <NavLink ...>`는 조건이 참일 때만 ‘내 서재’ 링크를 렌더링한다. Access Token 만료 뒤에도 갱신으로 로그인을 유지할 수 있으므로 메뉴에서 만료 시간을 따로 검사하지 않는다. 메뉴를 숨기는 것은 화면 표시일 뿐이며 직접 URL 접근은 RequireAuth가 계속 처리한다.
+
 ## 핵심 2. Context와 별도 인증 객체 연결하기
 
 인증 상태는 화면뿐 아니라 HTTP 요청 처리에서도 필요하다. 이번에는 AuthSession 객체가 상태를 관리하고 React는 변경을 구독한다.
