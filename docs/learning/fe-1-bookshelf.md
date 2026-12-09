@@ -175,74 +175,33 @@ Readonly는 **타입 검사 규칙**이다. 실행 중 객체를 얼리는 Objec
 
 **코드 위치:** [book.ts](../../src/features/bookshelf/model/book.ts)의 `DisplayBook`, [layout.ts](../../src/features/bookshelf/model/layout.ts)의 `BookSlot`·`buildShelfPage()`, [appearance.ts](../../src/features/bookshelf/model/appearance.ts)의 색·높이·두께 계산.
 
-## 5. 회전하는 동안 React 상태를 계속 바꾸지 않는 이유
+## 5. 이동 목표와 지금 보이는 구역은 왜 다를까?
 
-### ‘돌아갈 곳’과 ‘지금 위치’는 다르다
+다음 구역 버튼을 누르면 `turn`이 바뀐다. 하지만 선반이 이동하는 동안에는 이전 구역이 여전히 화면에 보인다. 목록을 먼저 바꾸면 보이는 책과 선택 가능한 책이 달라진다.
 
-오른쪽 회전 버튼을 누르면 turn이라는 React 상태가 바뀐다. 이것은 책장이 **어디까지 돌아가야 하는지**를 정한다.
+그래서 이동 목표인 `turn`과 전환 완료된 구역인 `displayedTurn`을 나눴다. 목록·구역 표시는 displayedTurn을 따른다.
 
-실제로 움직이는 동안에는 현재 위치를 시간에 따라 목표까지 이동시킨다. 드래그 중에는 손의 이동을 바로 반영한다. 매 순간의 위치까지 React 상태로 저장하지는 않는다.
+```text
+버튼 입력 → moving = true → 선반 이동 → onSettled → displayedTurn 갱신
+```
 
-| 값 | 저장·갱신 방법 |
-|---|---|
-| 선택한 책, 회전 목표 turn | React state |
-| 3D 객체의 현재 위치·각도 | ref로 객체를 참조해 프레임마다 갱신 |
-| 드래그 위치·회전 속도·감속/정렬 단계 | rotation ref |
+설명용 흐름이다. `onSettled`는 화면이 이동을 마쳤을 때 호출하는 콜백이다. 이동 중에는 책 선택과 중복 입력을 잠시 막는다.
 
-`useFrame()`은 3D 화면의 한 프레임을 그리기 전에 실행할 작업을 등록한다. 그 안에서 실제 Three 객체를 움직인다.
+### 매 프레임 React 상태를 바꿔야 할까?
 
-**이 구현에서 얻는 이점:** 애니메이션 때문에 React 컴포넌트 전체를 매 프레임 다시 계산할 필요가 없다.
-
-### 멈췄는데도 계속 그려야 할까?
+현재 위치와 이동 경과 시간은 ref에 둔다. `useFrame()`이 프레임마다 `applyShelfStep()`을 호출해 좌표를 갱신하고, 도착했을 때만 React에 완료를 알린다. 애니메이션 때문에 목록·패널까지 매 프레임 다시 계산할 필요가 없다.
 
 ```tsx
 <Canvas frameloop="demand">
 ```
 
-이 설정은 필요할 때 프레임을 그리도록 한다. 움직임이 남아 있으면 `invalidate()`로 다음 프레임을 요청하고, 목표에 도착하면 요청을 멈춘다. invalidate는 즉시 그리기를 실행하는 함수가 아니다.
+실제 설정의 일부다. 움직임이 남아 있을 때 `invalidate()`로 다음 프레임을 요청하고, 멈추면 요청을 중단한다. 새 이동의 첫 프레임에는 유휴 시간이 포함될 수 있어 첫 delta를 제외한다. delta는 이전 프레임 이후 흐른 시간이다.
 
-현재는 이전 프레임부터 흐른 시간인 delta를 사용해 그동안 위치와 속도가 어떻게 변하는지 계산한다. 프레임마다 같은 각도를 더하는 방식과 달리, 화면 주사율에 따라 속도가 크게 달라지지 않도록 하기 위해서다. 새 동작의 첫 delta에는 오래 멈춰 있던 시간이 포함될 수 있어 제외한다.
+**코드 위치:** [BookshelfExperience.tsx](../../src/features/bookshelf/ui/BookshelfExperience.tsx)의 `turn`·`displayedTurn`·`onSettled`, [transition.ts](../../src/features/bookshelf/model/transition.ts)의 `ShelfPosition`·`ShelfStep`·`applyShelfStep()`, [ShelfCanvas.tsx](../../src/features/bookshelf/scene/ShelfCanvas.tsx)의 `SceneMotion`·`SlidingPanel`.
 
-### 계산과 화면 출력을 나누면 무엇이 좋을까?
-
-이전에 작은 드래그에도 한 면을 넘기던 동작을 개선하면서, 회전 계산을 `rotation.ts`로 분리했다. 여기서는 한 면을 1로 표현한다. 0.25는 4분의 1면이고, 1은 다음 면이다.
-
-```ts
-const rotation = useRef<ShelfRotation>({ position: 0, transition: null });
-```
-
-실제 코드에서 가져온 선언이다. `<ShelfRotation>`은 ref 안에 넣는 값의 구조를 지정한다. `position`은 현재 위치이고, `transition: null`은 진행 중인 관성·정렬이 없다는 뜻이다. 드래그 중에는 position을 직접 바꾸고, 놓으면 `releaseRotation()`이 놓을 때의 속도를 받아 관성을 시작한다. 버튼은 `settleRotation()`으로 정렬을 시작한다. `advanceRotation()`은 각 프레임에서 위치와 속도를 갱신한다.
-
-놓을 때 속도를 0으로 바꾸고 다른 애니메이션을 시작하면 순간적으로 급정거하는 느낌이 생길 수 있다. 그래서 먼저 `coasting`(마찰 감속), 다음으로 `aligning`(면 정렬)을 진행하면서 두 단계 사이에 속도를 보존한다. 이 두 문자열은 `phase: 'coasting' | 'aligning'`이라는 타입으로 제한한다. 의미 있는 단계만 사용할 수 있도록 하기 위해서다.
-
-이 함수들은 React나 Three.js를 몰라도 계산할 수 있다. 따라서 GPU 없이도 “관성 구간에서 계속 감속하는가”, “정렬로 넘어갈 때 속도가 이어지는가”를 테스트할 수 있다. 실제 손맛은 별도의 브라우저·사용자 확인이 필요하다.
-
-**코드 위치:** [ShelfCanvas.tsx](../../src/features/bookshelf/scene/ShelfCanvas.tsx)의 `RotatingShelf`, [rotation.ts](../../src/features/bookshelf/model/rotation.ts)의 `ShelfRotation`·`getReleaseVelocity()`·`releaseRotation()`·`settleRotation()`·`advanceRotation()`, [BookshelfExperience.tsx](../../src/features/bookshelf/ui/BookshelfExperience.tsx)의 turn·rotation·pointerMove·pointerUp.
+회전·관성·비교 방식은 과거 실험이다. 현재 학습 문서는 채택한 고정 프레임·내부 수평 이동을 기준으로 정리했다. 이전 구현은 Git 이력에서 확인할 수 있다.
 
 ## 필요할 때 찾아보기
-
-<details>
-<summary>비교 실험에서는 왜 목표 구역과 표시 구역을 나눴을까?</summary>
-
-오른쪽 버튼을 누르는 즉시 다음 구역의 목록을 보여주면, 아직 화면에는 이전 책이 보이는데 다른 책이 선택 대상이 된다. 그래서 목표인 `turn`과 전환 완료된 구역인 `displayedTurn`을 나눴다.
-
-```text
-버튼 입력 → moving = true → 3D 전환 → onSettled → displayedTurn 갱신
-```
-
-이것은 설명용 흐름이다. 매 프레임 React 상태를 바꾸지는 않는다. 현재 좌표는 ref로 갱신하고, 도착했을 때만 완료 이벤트를 전달한다. 전환 중에는 책 선택과 중복 입력을 잠시 막는다.
-
-실험 목록의 타입도 한곳에서 얻는다. 다음은 실제 코드의 일부다.
-
-```ts
-export type ShelfExperiment = typeof shelfExperiments[number]['id'];
-```
-
-`typeof shelfExperiments`는 목록의 타입을 가져온다. `[number]`는 그 목록의 항목 하나의 타입, `['id']`는 항목의 id 타입을 뜻한다. 목록 선언 끝의 `as const` 덕분에 id가 일반 string 대신 `'original' | 'quarter' | 'cues' | 'frame' | 'rail'`로 유지된다. 실험 목록과 허용 타입을 따로 관리하다 누락하는 일을 줄인다.
-
-참조: [experiment.ts](../../src/features/bookshelf/model/experiment.ts)의 `shelfExperiments`·`ShelfExperiment`, [BookshelfExperience.tsx](../../src/features/bookshelf/ui/BookshelfExperience.tsx)의 `displayedTurn`·`onSettled`, [ShelfCanvas.tsx](../../src/features/bookshelf/scene/ShelfCanvas.tsx)의 `SceneMotion`.
-
-</details>
 
 <details>
 <summary>독서 상태 라벨의 긴 타입: Record&lt;DisplayBook['readingStatus'], string&gt;</summary>
@@ -326,6 +285,6 @@ useReducedMotion은 브라우저의 ‘움직임 줄이기’ 설정을 읽는�
 
 - kind를 확인하면 어떤 ID를 읽을 수 있는지 TypeScript가 구분한다.
 - 3D 책은 선택한 ID만 전달하고, 부모 컴포넌트가 화면 상태를 바꾼다.
-- 회전 목표는 React 상태이지만, 움직이는 동안의 각도는 3D 객체에서 갱신한다.
+- 이동 목표는 React 상태이지만, 움직이는 동안의 좌표는 ref와 3D 객체에서 갱신한다.
 
 검증 결과와 성능 측정의 한계는 [FE-1 기록](../planning/feature-fe-1-bookshelf.md)에 따로 정리했다.

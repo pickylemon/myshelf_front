@@ -1,77 +1,36 @@
 # 책장 프로토타입 구조
 
-> FE-1 구현 기준. 가상 도서를 사용하는 탐색 화면이며 실제 Shelf 선택·인증·조회 API는 후속 범위다.
+> 현재 구현은 고정 프레임·내부 선반 수평 이동이다. 가상 도서를 사용하며 실제 API·인증은 후속 범위다. 과거 비교 실험은 Git 이력과 FE-1 기록에 보존한다.
 
 ## 책임과 흐름
 
 ```text
-AppRoutes → ShelfPage (lazy)
-  → BookshelfExperience
-    ├─ createDemoBooks → DisplayBook[]
-    ├─ buildShelfPage → BookSlot[]
-    ├─ BookInteraction → 미리보기 / 선택
-    ├─ ShelfCanvas (lazy) → RotatingShelf → BookMesh
-    ├─ BookInformation → 표지·정보 패널
-    └─ 일반 도서 목록 → 같은 preview/select 동작
+AppRoutes → ShelfPage → BookshelfExperience
+  ├─ createDemoBooks → DisplayBook[]
+  ├─ buildShelfPage → BookSlot[]
+  ├─ ShelfCanvas → SceneMotion / SlidingShelf → SlidingPanel → BookMesh
+  ├─ BookInformation
+  └─ 일반 도서 목록
 ```
 
-모델은 [book.ts](../../src/features/bookshelf/model/book.ts), 배치는 [layout.ts](../../src/features/bookshelf/model/layout.ts), 시각 속성은 [appearance.ts](../../src/features/bookshelf/model/appearance.ts)로 나뉜다. 실제 도서와 다른 가상 fixture는 [demoBooks.ts](../../src/features/bookshelf/model/demoBooks.ts)에 있다.
+[book.ts](../../src/features/bookshelf/model/book.ts)는 화면 도서·선택 모델, [layout.ts](../../src/features/bookshelf/model/layout.ts)는 구역·단·좌표 계산을 담당한다. 기존 face 필드는 현재 4개 구역의 배치 인덱스로 사용하며 실제 회전 면을 뜻하지 않는다. 3단·단당 8권·구역 4개로 한 묶음에 최대 96권을 표현한다. 그 이상은 묶음으로 나누며 실제 등록 제한이 아니다.
 
-`DisplayBook`은 화면 모델이며 백엔드 요청·응답 타입으로 취급하지 않는다. 도서에 3D 좌표를 저장하지 않고 별도의 BookSlot을 계산한다. 실제 API 연동 시 응답 변환을 추가할 수 있다.
+## 이동과 선택
 
-## 배치·상태
+[transition.ts](../../src/features/bookshelf/model/transition.ts)는 이동 경과 시간과 위치를 계산한다. 외곽 프레임은 고정하고 나가는 선반과 들어오는 선반을 같은 간격으로 수평 이동한다. clipping plane으로 프레임 밖을 가린다. 관성·자동 회전 정렬·앞뒤 레일 이동·비교 선택 UI는 없다.
 
-- 한 화면은 4면·3단·단당 최대 8권이다. 96권보다 많으면 묶음으로 분할하며 마지막 묶음도 버리지 않는다.
-- turn은 정수 목표값이고 displayedTurn은 전환 완료된 위치다. normalizeFace(displayedTurn)으로 표시 면 0~3을 얻으며 반대 방향·여러 바퀴도 처리한다.
-- 드래그·프레임별 현재 위치와 정렬 경로는 `rotation` ref가 소유한다. [rotation.ts](../../src/features/bookshelf/model/rotation.ts)는 한 면을 1로 계산하며 Three.js에 의존하지 않는다. Canvas가 마지막에 라디안으로 변환한다.
-- BookInteraction은 browsing 또는 selected다. 선택 중에는 회전·묶음·표본 변경을 제한하고 Esc·닫기로 복귀한다.
-- 선택한 도서 객체는 현재 books에서 구한다. 별도 객체 복사본을 상태로 보관하지 않는다.
-- 목록과 3D는 ID 기반 콜백을 공유한다. 정보 패널은 일반 React DOM이다.
+`turn`은 목표 구역, `displayedTurn`은 전환 완료된 구역이다. 목록·구역 번호·선택 대상은 displayedTurn을 따른다. 현재 좌표는 position ref, 진행 중인 이동은 step ref가 소유한다. `SceneMotion`은 프레임마다 갱신하고 완료 시 onSettled로 React 상태를 갱신한다. 전환 중 중복 입력·책 선택·미리보기를 막는다.
 
-## 인터랙션 비교 실험
+좌우 버튼·키보드·충분한 수평 밀기 후 놓기로 구역을 전환한다. 작은 흔들림과 세로 제스처는 넘김으로 해석하지 않는다. viewport가 pointer capture를 소유하며 취소 시 제스처만 정리한다. 드래그가 책 클릭으로 이어지지 않게 한다. Raycaster는 viewport의 실제 bounding rectangle을 사용한다.
 
-사용자 비교 후 **3 · 고정 프레임**을 현재 기본 방식으로 선택했다. 외곽은 고정하고 내부 선반과 책을 수평 이동하며 향후 아이디어에 따라 변경할 수 있다. `BookshelfExperience`의 라디오 그룹에는 기존 방식과 4개 실험을 비교용으로 유지한다. 실험 정의·전환 계산은 [experiment.ts](../../src/features/bookshelf/model/experiment.ts)에 있다. 가상 데이터·화면 영역·정보 패널·목록은 공유한다. 나머지 안은 제품 기본 방식으로 채택한 것이 아니다.
+도서 선택은 ID로 공유하고 책 객체는 현재 데이터에서 구한다. BookMesh의 책 꺼내기·표지 회전과 일반 DOM 정보 패널은 유지한다. 닫기·Esc 시 선택 출발점으로 포커스를 돌린다. Canvas는 접근성 트리에서 제외하고 동일 도서의 DOM 목록과 구역 버튼을 제공한다.
 
-| 방식 | 현재 구현 |
-|---|---|
-| 기존 관성 회전 | 기존 `rotation.ts`의 직접 드래그·마찰 감속·면 정렬 유지 |
-| 1 · 90도 회전 | 기존 카메라·가구에 관성 없는 시간 기반 단방향 전환. 화살표·스와이프 한 번에 한 면, 면 직접 선택은 최단 방향으로 이동 |
-| 2 · 입체 단서 강화 | 1번의 같은 이동에 낮고 정면에 가까운 시점·면 번호판·면별 배경색·명암 대비·고정 받침대를 함께 적용 |
-| 3 · 고정 프레임 | 외곽은 고정하고 나가는 선반과 들어오는 선반을 수평 이동. clipping plane으로 프레임 밖의 도서를 가림 |
-| 4 · 레일 슬라이딩 | 고정 프레임과 레일 안에서 앞 선반을 먼저 옆으로 빼고, 뒤 선반을 드러낸 후 앞으로 가져오는 2단계 전환 |
+## 렌더링·자원·실패 처리
 
-2번은 여러 시각 단서를 묶은 탐색 실험이다. 편해졌다는 결과만으로 어떤 단서가 원인인지 확정할 수 없다. 4번은 실제 기구를 완전히 재현하지 않으며 외부로 빠진 모듈의 물리적 주차 공간도 모델링하지 않는다. 같은 화면에서 이동 방식의 차이를 비교하기 위한 표현이다.
+- Three.js·React Three Fiber, 지연 로딩, demand 렌더링, DPR 1~1.5를 유지한다. 외부 모델·이미지·폰트는 없다.
+- 새 이동의 첫 delta는 유휴 시간이 포함될 수 있어 제외한다. 경과 시간으로 단방향 이동하고 목표에 도착하면 프레임 요청을 중단한다.
+- reduced-motion이면 이동 연출을 생략한다. WebGL 초기화 실패·context loss는 상위에 알리고 즉시 전환 완료를 처리해 목록 조작을 유지한다.
+- 선반의 구역이 바뀌거나 컴포넌트가 해제될 때 직접 만든 책등·표지 텍스처를 dispose한다.
+- 정교한 GPU 성능·메모리 측정과 브라우저 조작 검증은 구분한다. 큰 3D 청크의 빌드 경고는 남아 있다.
 
-`SceneMotion`은 현재 위치를 프레임마다 갱신하고 완료 시 `onSettled`를 한 번의 상태 변경으로 전달한다. `turn`은 목표, `displayedTurn`은 완료된 표시 구역이다. 면 번호·목록·선택 대상은 `displayedTurn`을 따른다. 전환 중 중복 입력·책 선택·미리보기는 막고, 기존 관성 방식에서는 다시 잡기를 허용한다. 나머지 4안의 드래그는 직접 이동 대신 놓을 때 한 구역 전환을 요청하며 작은 흔들림·세로 제스처는 넘김으로 처리하지 않는다.
-
-`SlidingShelf`는 프레임·레일, `SlidingPanel`은 움직이는 선반 묶음을 맡는다. `BookMesh`는 기존 선택·꺼내기·복귀를 유지하며 필요한 경우 clipping plane을 받는다. 선택 시에는 실험 변경을 막는다. 실험 변경 시 Canvas를 다시 마운트해 카메라·자원 수명을 분리하며 화면은 잠시 로딩될 수 있다. 실험을 선택해도 현재 구역과 도서 묶음은 유지한다.
-
-WebGL 초기화 오류·context loss는 `onUnavailable`을 통해 상위에 전달한다. 화면을 그리지 못하면 전환 완료를 즉시 처리하여 일반 목록 조작이 잠기지 않게 한다. reduced-motion은 4안 모두 즉시 도착 상태를 표시한다. 새 의존성과 범용 렌더링 프레임워크는 추가하지 않았다.
-
-## 입력·접근성
-
-다음 관성·속도 설명은 비교 화면의 **기존 · 관성 회전**에 해당한다. 4개 실험안의 이동 방식은 위 표를 따른다.
-
-`BookshelfExperience`의 viewport가 pointer capture를 소유한다. 8px 미만의 흔들림은 회전으로 처리하지 않고, 임계값을 넘으면 가로·세로 방향을 고정한다. 세로 스크롤 도중 가로 회전으로 바뀌지 않게 한다. 드래그 후 발생하는 클릭은 억제한다.
-
-드래그 중에는 보간 지연 없이 현재 위치를 갱신한다. 화면 폭의 35%(최소 120px)를 한 면으로 사용하고, 한 제스처의 직접 이동은 양쪽 두 면까지 제한한다. 놓을 때는 최근 100ms의 이동과 놓기 전 멈춘 시간을 포함해 속도를 구한다. 100ms 이상 멈췄다면 이전의 빠른 움직임을 관성으로 재사용하지 않는다.
-
-놓는 순간 속도를 목표 방향에 맞춰 자르지 않고 이어받는다. 먼저 속도 비례 마찰로 감속하고, 느려지면 위치·속도를 유지한 채 임계 감쇠로 면에 정렬한다. 빠르게 밀수록 추가 회전 거리가 커지며 직접 드래그의 두 면 제한은 관성 이동의 상한이 아니다. 목표 면은 마찰의 예상 정지 위치로 구한다. 감속을 목표 면까지 정해진 시간 안에 도착시키는 방식은 사용하지 않는다.
-
-정렬은 약한 복원력을 사용하므로 정확한 면에 맞추기 위한 작은 방향 보정·가속이 있을 수 있다. 관성 구간의 단조 감속과 정렬 단계의 속도 연속성을 구분한다. 버튼은 완만하게 출발하고, 연속 입력으로 목표가 바뀌어도 현재 속도를 유지한다. 다시 잡으면 현재 위치에서 손을 따라가고, pointer cancel·capture 해제 시 관성 없이 가까운 면으로 정렬한다. `turn`과 면 버튼·목록은 예상 목표 면을 나타내므로 실제 3D 정렬 완료보다 먼저 바뀔 수 있다. 마찰·정렬 강도·종료 허용 오차는 `rotation.ts`의 조작감 조정값이며 비즈니스 규칙이 아니다.
-
-Raycaster 입력은 viewport의 실제 bounding rectangle을 기준으로 client 좌표를 보정한다. 페이지 여백·스크롤 때문에 다른 책이 선택되지 않도록 한다.
-
-3D canvas는 접근성 트리에서 제외하고 동일 도서의 DOM 버튼·면 선택·회전 버튼을 제공한다. 키보드 화살표·Enter·Esc와 선택 출발점의 포커스 복귀를 지원한다. 정보 패널은 비모달 aside이며 포커스를 가두지 않는다.
-
-## 렌더링·자원
-
-- Three.js + React Three Fiber. 보조 3D 라이브러리·외부 자산·폰트 요청은 없다.
-- 책장·책·조명은 3D, 텍스트·정보·컨트롤은 일반 UI다. 책등·표지는 CanvasTexture로 만든다.
-- demand 렌더링·DPR 1~1.5·시간 기반 보간을 사용한다. 실제 객체 위치는 ref로 갱신하고 목표에 도달하면 프레임 요청을 멈춘다.
-- 새 동작의 첫 프레임에서는 유휴 시간이 포함될 수 있는 delta를 제외한다. 마찰·정렬은 프레임 간격에 대한 식으로 직접 계산하고, 단계 경계를 지나는 프레임도 남은 시간을 이어 계산한다. 위치·속도가 모두 종료 오차보다 작으면 목표값을 정확히 대입하고 추가 렌더링을 멈춘다. reduced-motion이면 관성·정렬 연출을 생략한다.
-- 책등 텍스처는 도서당 재사용, 큰 표지 텍스처는 선택한 도서에만 생성한다. 교체·해제 시 직접 만든 텍스처를 dispose한다.
-- lazy route와 lazy Canvas로 홈 번들과 3D 번들을 분리한다. 현재 3D 청크가 크다는 빌드 경고는 숨기지 않고 FE-1 기록에 남긴다.
-- reduced-motion은 matchMedia 구독으로 반영한다. WebGL 초기화 실패·context loss 시에도 목록·정보는 유지한다.
-
-테스트·실측 환경·한계는 [FE-1 기록](../planning/feature-fe-1-bookshelf.md), 개념은 [학습 문서](../learning/fe-1-bookshelf.md)에 정리한다.
+검증·제약·과거 비교는 [FE-1 기록](../planning/feature-fe-1-bookshelf.md), 핵심 개념은 [학습 문서](../learning/fe-1-bookshelf.md)를 따른다.

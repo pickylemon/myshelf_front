@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { advanceShelfStep, createShelfStep, getPanelOffset, getStepDirection } from './experiment';
+import { advanceShelfStep, createShelfStep, getPanelOffset, getStepDirection } from './transition';
 
-describe('책장 비교 실험', () => {
+describe('선반 구역 전환', () => {
   it.each([1, -1, 2])('%s면 전환이 역주행·반동 없이 정확히 끝난다', target => {
     const step = createShelfStep(0, target);
     let previous = advanceShelfStep(step, 10, false);
@@ -23,17 +23,11 @@ describe('책장 비교 실험', () => {
 
   it('고정 프레임에서는 두 묶음이 같은 간격으로 수평 이동한다', () => {
     for (const progress of [0, 0.25, 0.5, 1]) {
-      const outgoing = getPanelOffset(false, false, progress, 1);
-      const incoming = getPanelOffset(false, true, progress, 1);
+      const outgoing = getPanelOffset(false, progress, 1);
+      const incoming = getPanelOffset(true, progress, 1);
       expect(incoming.x - outgoing.x).toBeCloseTo(3.1);
       expect(incoming.z).toBe(0);
     }
-  });
-
-  it('레일형은 앞 선반을 먼저 빼고 뒤 선반을 앞으로 가져온다', () => {
-    expect(getPanelOffset(true, true, 0.5, 1)).toEqual({ x: 0, z: -0.8 });
-    expect(getPanelOffset(true, false, 0.75, 1).x).toBe(-3.1);
-    expect(getPanelOffset(true, true, 1, 1)).toEqual({ x: 0, z: -0 });
   });
 
   it('동작 줄이기에서는 전환을 즉시 완료한다', () => {

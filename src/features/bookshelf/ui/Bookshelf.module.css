@@ -56,16 +56,6 @@
   font-size: 0.75rem;
 }
 
-.experiments { margin: 0 0 1.4rem; padding: 1rem 1.1rem; border: 1px solid var(--color-line); border-radius: 8px; min-width: 0; }
-.experiments legend { padding-inline: 0.4rem; font-size: 0.8rem; font-weight: 600; }
-.experimentOptions { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.5rem; }
-.experimentOptions label { display: flex; gap: 0.45rem; align-items: center; padding: 0.7rem 0.5rem; border: 1px solid var(--color-line); border-radius: 5px; font-size: 0.75rem; cursor: pointer; }
-.experimentOptions label:has(input:checked) { background: #e8e3d6; border-color: var(--color-accent); }
-.experimentOptions input { accent-color: var(--color-accent); margin: 0; }
-.experimentOptions label:has(input:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 3px; }
-.experiments:disabled label { opacity: 0.55; cursor: default; }
-.experiments p { margin: 0.85rem 0 0; color: var(--color-muted); font-size: 0.75rem; line-height: 1.8; word-break: keep-all; }
-
 .workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
@@ -189,7 +179,6 @@
 }
 
 @media (max-width: 800px) {
-  .experimentOptions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .workspace { grid-template-columns: 1fr; }
   .viewport { height: 490px; }
   .information { min-height: auto; display: grid; grid-template-columns: 140px minmax(0, 1fr); column-gap: 1.5rem; padding: 1.1rem 1.5rem 1.5rem; }
