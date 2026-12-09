@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('3D 책등에 마우스를 올려 미리보고 실제 책을 클릭한다', async ({ page }) => {
   await page.goto('/shelf');
+  await page.getByRole('radio', { name: '기존 · 관성 회전' }).check();
   await expect(page.locator('canvas[data-renderer="ready"]')).toBeVisible();
   const viewport = page.getByRole('group', { name: '책장 회전', exact: true });
   await viewport.scrollIntoViewIfNeeded();
@@ -29,6 +30,7 @@ test('3D 책등에 마우스를 올려 미리보고 실제 책을 클릭한다',
 
 test('책장 회전·목록 미리보기·책 선택·닫기를 연결한다', async ({ page }) => {
   await page.goto('/shelf');
+  await page.getByRole('radio', { name: '기존 · 관성 회전' }).check();
   await expect(page.getByRole('heading', { name: '취향이 머무는 책장' })).toBeVisible();
   await expect(page.locator('canvas[data-renderer="ready"]')).toBeVisible();
   await page.getByRole('button', { name: '책장 오른쪽으로 회전' }).click();
@@ -47,6 +49,7 @@ test('책장 회전·목록 미리보기·책 선택·닫기를 연결한다', a
 
 test('드래그는 책 클릭으로 처리되지 않고 많은 도서는 묶음으로 탐색한다', async ({ page }) => {
   await page.goto('/shelf');
+  await page.getByRole('radio', { name: '기존 · 관성 회전' }).check();
   await expect(page.locator('canvas[data-renderer="ready"]')).toBeVisible();
   const viewport = page.getByRole('group', { name: '책장 회전', exact: true });
   await viewport.scrollIntoViewIfNeeded();
@@ -70,6 +73,7 @@ test('작은 화면에서도 선택 정보를 닫고 도서를 계속 탐색한�
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/shelf');
+  await page.getByRole('radio', { name: '기존 · 관성 회전' }).check();
   await page.getByRole('combobox', { name: '서재 크기' }).selectOption('8');
   const book = page.getByRole('button', { name: '느린 오후의 기록, 한서윤 — 책 정보 보기' });
   await book.click();
@@ -82,6 +86,7 @@ test('작은 화면에서도 선택 정보를 닫고 도서를 계속 탐색한�
 
 test('작은 드래그는 복귀하고 멈춘 뒤 놓으면 관성 없이 가까운 면에 정렬한다', async ({ page }) => {
   await page.goto('/shelf');
+  await page.getByRole('radio', { name: '기존 · 관성 회전' }).check();
   await expect(page.locator('canvas[data-renderer="ready"]')).toBeVisible();
   const viewport = page.getByRole('group', { name: '책장 회전', exact: true });
   await viewport.scrollIntoViewIfNeeded();
@@ -108,6 +113,7 @@ test('작은 드래그는 복귀하고 멈춘 뒤 놓으면 관성 없이 가까
 
 test('세로 제스처와 취소 후에도 회전 버튼을 계속 사용할 수 있다', async ({ page }) => {
   await page.goto('/shelf');
+  await page.getByRole('radio', { name: '기존 · 관성 회전' }).check();
   await expect(page.locator('canvas[data-renderer="ready"]')).toBeVisible();
   const viewport = page.getByRole('group', { name: '책장 회전', exact: true });
   await viewport.scrollIntoViewIfNeeded();
@@ -131,6 +137,7 @@ test('세로 제스처와 취소 후에도 회전 버튼을 계속 사용할 수
 
 test('빠르게 밀어 놓으면 관성으로 계속 돌고 다시 잡아 반대 방향으로 조작할 수 있다', async ({ page }) => {
   await page.goto('/shelf');
+  await page.getByRole('radio', { name: '기존 · 관성 회전' }).check();
   await expect(page.locator('canvas[data-renderer="ready"]')).toBeVisible();
   const viewport = page.getByRole('group', { name: '책장 회전', exact: true });
   await viewport.scrollIntoViewIfNeeded();
@@ -166,6 +173,7 @@ test('WebGL을 사용할 수 없어도 목록으로 책 정보를 확인한다',
     });
   });
   await page.goto('/shelf');
+  await page.getByRole('radio', { name: '기존 · 관성 회전' }).check();
   await expect(page.locator('[data-renderer="unavailable"]')).toBeVisible();
   await page.getByRole('button', { name: '느린 오후의 기록, 한서윤 — 책 정보 보기' }).click();
   await expect(page.getByRole('complementary', { name: '선택한 책 정보' })).toBeVisible();

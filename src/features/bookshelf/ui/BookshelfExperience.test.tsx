@@ -13,6 +13,7 @@ describe('책장과 일반 UI 연결', () => {
   it('목록 포커스로 미리보고 선택·Esc 복귀 시 포커스를 돌려준다', async () => {
     const user = userEvent.setup();
     render(<BookshelfExperience />);
+    expect(screen.getByRole('radio', { name: '3 · 고정 프레임' })).toHaveProperty('checked', true);
     const book = screen.getByRole('button', { name: '느린 오후의 기록, 한서윤 — 책 정보 보기' });
     fireEvent.focus(book);
     expect(within(screen.getByRole('complementary', { name: '책 미리보기' })).getByRole('heading', { name: '느린 오후의 기록' })).toBeTruthy();

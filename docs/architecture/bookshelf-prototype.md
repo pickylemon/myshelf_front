@@ -30,7 +30,7 @@ AppRoutes → ShelfPage (lazy)
 
 ## 인터랙션 비교 실험
 
-`BookshelfExperience`의 라디오 그룹에서 기존 방식과 4개 실험을 선택한다. 실험 정의·직선적인 전환 계산은 [experiment.ts](../../src/features/bookshelf/model/experiment.ts)에 있다. 가상 데이터·화면 영역·정보 패널·목록은 공유한다. 실험은 최종 채택된 제품 설계가 아니다.
+사용자 비교 후 **3 · 고정 프레임**을 현재 기본 방식으로 선택했다. 외곽은 고정하고 내부 선반과 책을 수평 이동하며 향후 아이디어에 따라 변경할 수 있다. `BookshelfExperience`의 라디오 그룹에는 기존 방식과 4개 실험을 비교용으로 유지한다. 실험 정의·전환 계산은 [experiment.ts](../../src/features/bookshelf/model/experiment.ts)에 있다. 가상 데이터·화면 영역·정보 패널·목록은 공유한다. 나머지 안은 제품 기본 방식으로 채택한 것이 아니다.
 
 | 방식 | 현재 구현 |
 |---|---|

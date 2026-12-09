@@ -23,7 +23,7 @@ export function BookshelfExperience() {
   const [page, setPage] = useState(0);
   const [turn, setTurn] = useState(0);
   const [displayedTurn, setDisplayedTurn] = useState(0);
-  const [experiment, setExperiment] = useState<ShelfExperiment>('original');
+  const [experiment, setExperiment] = useState<ShelfExperiment>('frame');
   const [moving, setMoving] = useState(false);
   const [interaction, setInteraction] = useState<BookInteraction>({ kind: 'browsing', previewId: null });
   const [ready, setReady] = useState(false);
@@ -240,7 +240,7 @@ export function BookshelfExperience() {
             </label>
           ))}
         </div>
-        <p>{currentExperiment?.description} 같은 도서와 화면 크기로 비교합니다. 최종 디자인은 미확정입니다.</p>
+        <p>{currentExperiment?.description} 현재 기본 방식은 고정 프레임이며, 다른 방식은 비교용입니다.</p>
       </fieldset>
       <div className={styles.workspace}>
         <div className={styles.stageColumn}>
