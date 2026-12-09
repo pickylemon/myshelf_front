@@ -187,7 +187,7 @@ Readonly는 **타입 검사 규칙**이다. 실행 중 객체를 얼리는 Objec
 |---|---|
 | 선택한 책, 회전 목표 turn | React state |
 | 3D 객체의 현재 위치·각도 | ref로 객체를 참조해 프레임마다 갱신 |
-| 드래그 위치·정렬 경로·경과 시간 | rotation ref |
+| 드래그 위치·회전 속도·감속/정렬 단계 | rotation ref |
 
 `useFrame()`은 3D 화면의 한 프레임을 그리기 전에 실행할 작업을 등록한다. 그 안에서 실제 Three 객체를 움직인다.
 
@@ -201,7 +201,7 @@ Readonly는 **타입 검사 규칙**이다. 실행 중 객체를 얼리는 Objec
 
 이 설정은 필요할 때 프레임을 그리도록 한다. 움직임이 남아 있으면 `invalidate()`로 다음 프레임을 요청하고, 목표에 도착하면 요청을 멈춘다. invalidate는 즉시 그리기를 실행하는 함수가 아니다.
 
-정렬은 이전 프레임부터 흐른 시간인 delta를 누적해 진행률을 구한다. 프레임마다 같은 각도를 더하는 방식과 달리, 화면 주사율에 따라 속도가 크게 달라지지 않도록 하기 위해서다. 새 정렬의 첫 delta에는 오래 멈춰 있던 시간이 포함될 수 있어 제외한다.
+현재는 이전 프레임부터 흐른 시간인 delta를 사용해 그동안 위치와 속도가 어떻게 변하는지 계산한다. 프레임마다 같은 각도를 더하는 방식과 달리, 화면 주사율에 따라 속도가 크게 달라지지 않도록 하기 위해서다. 새 동작의 첫 delta에는 오래 멈춰 있던 시간이 포함될 수 있어 제외한다.
 
 ### 계산과 화면 출력을 나누면 무엇이 좋을까?
 
@@ -211,11 +211,13 @@ Readonly는 **타입 검사 규칙**이다. 실행 중 객체를 얼리는 Objec
 const rotation = useRef<ShelfRotation>({ position: 0, transition: null });
 ```
 
-실제 코드에서 가져온 선언이다. `<ShelfRotation>`은 ref 안에 넣는 값의 구조를 지정한다. `position`은 현재 위치이고, `transition: null`은 진행 중인 정렬이 없다는 뜻이다. 드래그 중에는 position을 직접 바꾸고, 놓으면 `settleRotation()`으로 정렬 경로를 만든다. `advanceRotation()`이 경과 시간에 맞게 위치를 갱신한다.
+실제 코드에서 가져온 선언이다. `<ShelfRotation>`은 ref 안에 넣는 값의 구조를 지정한다. `position`은 현재 위치이고, `transition: null`은 진행 중인 관성·정렬이 없다는 뜻이다. 드래그 중에는 position을 직접 바꾸고, 놓으면 `releaseRotation()`이 놓을 때의 속도를 받아 관성을 시작한다. 버튼은 `settleRotation()`으로 정렬을 시작한다. `advanceRotation()`은 각 프레임에서 위치와 속도를 갱신한다.
 
-이 함수들은 React나 Three.js를 몰라도 계산할 수 있다. 따라서 GPU 없이도 “작은 드래그는 복귀하는가”, “목표를 지나치지 않는가”를 테스트할 수 있다. 실제 손맛은 별도의 브라우저·사용자 확인이 필요하다.
+놓을 때 속도를 0으로 바꾸고 다른 애니메이션을 시작하면 순간적으로 급정거하는 느낌이 생길 수 있다. 그래서 먼저 `coasting`(마찰 감속), 다음으로 `aligning`(면 정렬)을 진행하면서 두 단계 사이에 속도를 보존한다. 이 두 문자열은 `phase: 'coasting' | 'aligning'`이라는 타입으로 제한한다. 의미 있는 단계만 사용할 수 있도록 하기 위해서다.
 
-**코드 위치:** [ShelfCanvas.tsx](../../src/features/bookshelf/scene/ShelfCanvas.tsx)의 `RotatingShelf`, [rotation.ts](../../src/features/bookshelf/model/rotation.ts)의 `ShelfRotation`·`settleRotation()`·`advanceRotation()`, [BookshelfExperience.tsx](../../src/features/bookshelf/ui/BookshelfExperience.tsx)의 turn·rotation·pointerMove·pointerUp.
+이 함수들은 React나 Three.js를 몰라도 계산할 수 있다. 따라서 GPU 없이도 “관성 구간에서 계속 감속하는가”, “정렬로 넘어갈 때 속도가 이어지는가”를 테스트할 수 있다. 실제 손맛은 별도의 브라우저·사용자 확인이 필요하다.
+
+**코드 위치:** [ShelfCanvas.tsx](../../src/features/bookshelf/scene/ShelfCanvas.tsx)의 `RotatingShelf`, [rotation.ts](../../src/features/bookshelf/model/rotation.ts)의 `ShelfRotation`·`getReleaseVelocity()`·`releaseRotation()`·`settleRotation()`·`advanceRotation()`, [BookshelfExperience.tsx](../../src/features/bookshelf/ui/BookshelfExperience.tsx)의 turn·rotation·pointerMove·pointerUp.
 
 ## 필요할 때 찾아보기
 

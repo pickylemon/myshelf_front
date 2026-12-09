@@ -51,6 +51,8 @@ test('드래그는 책 클릭으로 처리되지 않고 많은 도서는 묶음�
   await page.mouse.move(bounds.x + bounds.width * 0.65, bounds.y + bounds.height * 0.5);
   await page.mouse.down();
   await page.mouse.move(bounds.x + bounds.width * 0.3, bounds.y + bounds.height * 0.5, { steps: 15 });
+  // 한 면만 돌린 뒤 손을 멈춘 동작. 빠르게 놓는 관성 동작과 구분한다.
+  await page.waitForTimeout(150);
   await page.mouse.up();
   await expect(page.getByRole('button', { name: '2번 면 보기' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('complementary', { name: '선택한 책 정보' })).toHaveCount(0);
@@ -119,6 +121,30 @@ test('세로 제스처와 취소 후에도 회전 버튼을 계속 사용할 수
   await page.mouse.up();
   await page.getByRole('button', { name: '책장 오른쪽으로 회전' }).click();
   await expect(page.getByRole('button', { name: '2번 면 보기' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('빠르게 밀어 놓으면 관성으로 계속 돌고 다시 잡아 반대 방향으로 조작할 수 있다', async ({ page }) => {
+  await page.goto('/shelf');
+  await expect(page.locator('canvas[data-renderer="ready"]')).toBeVisible();
+  const viewport = page.getByRole('group', { name: '책장 회전', exact: true });
+  const bounds = await viewport.boundingBox();
+  if (!bounds) throw new Error('책장 영역이 없습니다.');
+  const x = bounds.x + bounds.width * 0.65;
+  const y = bounds.y + bounds.height * 0.8;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - bounds.width * 0.12, y, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.getByRole('button', { name: '1번 면 보기' })).toHaveAttribute('aria-pressed', 'false');
+  await page.waitForTimeout(100);
+  await page.mouse.down();
+  await page.mouse.move(x + bounds.width * 0.05, y, { steps: 8 });
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+  await expect(page.getByRole('complementary', { name: '선택한 책 정보' })).toHaveCount(0);
+  await viewport.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('button', { name: '책장 오른쪽으로 회전' })).toBeEnabled();
 });
 
 test('WebGL을 사용할 수 없어도 목록으로 책 정보를 확인한다', async ({ page }) => {

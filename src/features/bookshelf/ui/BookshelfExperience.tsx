@@ -3,7 +3,7 @@ import type { BookInteraction } from '../model/book';
 import { createDemoBooks } from '../model/demoBooks';
 import { getBookAppearance } from '../model/appearance';
 import { buildShelfPage, getPageCount, normalizeFace } from '../model/layout';
-import { DRAG_THRESHOLD, getDragPosition, getReleaseTurn, settleRotation, type ShelfRotation } from '../model/rotation';
+import { DRAG_THRESHOLD, getDragPosition, getReleaseVelocity, releaseRotation, settleRotation, type RotationSample, type ShelfRotation } from '../model/rotation';
 import { BookInformation } from './BookInformation';
 import { CanvasBoundary, CanvasFallback } from './CanvasBoundary';
 import { useReducedMotion } from './useReducedMotion';
@@ -13,7 +13,7 @@ const ShelfCanvas = lazy(() => import('../scene/ShelfCanvas'));
 type Gesture = {
   pointerId: number; x: number; y: number; start: number;
   moved: boolean; axis: 'horizontal' | 'vertical' | null;
-  samples: { position: number; time: number }[];
+  samples: RotationSample[];
 };
 
 export function BookshelfExperience() {
@@ -116,12 +116,9 @@ export function BookshelfExperience() {
     suppressClick.current = current.moved;
     gesture.current = null;
     setDragging(false);
-    const first = current.samples[0];
-    const last = current.samples.at(-1);
-    const velocity = first && last && last.time > first.time && event.timeStamp - last.time < 100
-      ? (last.position - first.position) / (last.time - first.time) * 1000 : 0;
-    const target = current.axis === 'horizontal' ? getReleaseTurn(rotation.current.position, current.start, velocity) : turn;
-    settleRotation(rotation.current, target, velocity);
+    const velocity = getReleaseVelocity(current.samples, event.timeStamp);
+    const target = current.axis === 'horizontal' ? releaseRotation(rotation.current, velocity) : turn;
+    if (current.axis !== 'horizontal') settleRotation(rotation.current, target, 0);
     setTurn(target);
     invalidateRef.current?.();
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
@@ -132,7 +129,7 @@ export function BookshelfExperience() {
     suppressClick.current = true;
     const target = gesture.current.axis === 'horizontal' ? Math.round(rotation.current.position) : turn;
     gesture.current = null;
-    settleRotation(rotation.current, target);
+    settleRotation(rotation.current, target, 0);
     setTurn(target);
     setDragging(false);
     invalidateRef.current?.();

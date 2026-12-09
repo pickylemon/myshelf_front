@@ -2,53 +2,82 @@
 export type ShelfRotation = {
   position: number;
   transition: {
-    from: number;
+    phase: 'coasting' | 'aligning';
     to: number;
     velocity: number;
-    elapsed: number;
-    duration: number;
     started: boolean;
   } | null;
 };
 
 export const DRAG_THRESHOLD = 8;
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
+const FRICTION = 5;
+const ALIGN_SPEED = 0.6;
+const ALIGN_FREQUENCY = 4.5;
 
 export function getDragPosition(start: number, deltaX: number, width: number): number {
   const distancePerFace = Math.max(width * 0.35, 120);
   return start + clamp(-deltaX / distancePerFace, -2, 2);
 }
 
-/** 짧은 흔들림에는 관성을 적용하지 않고, 빠른 밀기는 최대 0.35면만 예측한다. */
-export function getReleaseTurn(position: number, start: number, velocity: number): number {
-  const projection = Math.abs(position - start) >= 0.08 ? clamp(velocity * 0.14, -0.35, 0.35) : 0;
-  return clamp(Math.round(position + projection), Math.round(start) - 2, Math.round(start) + 2);
+/** 마찰로 자연스럽게 멈출 위치를 예측한다. 감속 자체를 이 면에 강제로 맞추지는 않는다. */
+export function getReleaseTurn(position: number, velocity: number): number {
+  return Math.round(position + velocity / FRICTION);
 }
 
-export function settleRotation(rotation: ShelfRotation, target: number, velocity = 0): void {
-  const distance = target - rotation.position;
-  const duration = clamp(0.32 + Math.abs(distance) * 0.12, 0.32, 0.56);
-  // 목표 반대 방향의 속도와 과도한 관성은 제거해 정렬 중 역주행·반동을 막는다.
-  const initialVelocity = Math.sign(distance) * clamp(velocity * Math.sign(distance), 0, 3 * Math.abs(distance) / duration);
-  rotation.transition = { from: rotation.position, to: target, velocity: initialVelocity, elapsed: 0, duration, started: false };
+export type RotationSample = { position: number; time: number };
+
+/** 놓기 전 멈춘 시간도 포함한다. 오래된 움직임을 새 flick으로 재사용하지 않는다. */
+export function getReleaseVelocity(samples: readonly RotationSample[], now: number): number {
+  const first = samples.find(sample => now - sample.time <= 100);
+  const last = samples.at(-1);
+  return first && last && now > first.time ? (last.position - first.position) / (now - first.time) * 1000 : 0;
 }
 
-/** 시작 속도를 이어받고 끝에서는 멈추는 cubic Hermite 보간. 반환값은 추가 프레임 필요 여부다. */
+/** 버튼으로 목표를 바꿔도 진행 중인 속도를 유지한다. 취소는 명시적으로 0을 전달한다. */
+export function settleRotation(rotation: ShelfRotation, target: number, velocity = rotation.transition?.velocity ?? 0): void {
+  rotation.transition = { phase: 'aligning', to: target, velocity, started: false };
+}
+
+export function releaseRotation(rotation: ShelfRotation, velocity: number): number {
+  const target = getReleaseTurn(rotation.position, velocity);
+  rotation.transition = { phase: 'coasting', to: target, velocity, started: false };
+  return target;
+}
+
+/** 마찰 감속 후 임계 감쇠로 정렬한다. 단계가 바뀌어도 위치와 속도는 이어진다. */
 export function advanceRotation(rotation: ShelfRotation, delta: number, reducedMotion: boolean): boolean {
   const transition = rotation.transition;
   if (!transition) return false;
-  // demand 렌더링의 첫 delta에는 유휴 시간이 포함될 수 있어 새 애니메이션에서 제외한다.
-  if (transition.started) transition.elapsed += delta;
-  transition.started = true;
-  const t = Math.min(transition.elapsed / transition.duration, 1);
-  if (reducedMotion || t === 1) {
+  if (reducedMotion) {
     rotation.position = transition.to;
     rotation.transition = null;
     return false;
   }
-  const progress = t * t * (3 - 2 * t);
-  const momentum = t * (1 - t) * (1 - t);
-  rotation.position = transition.from + (transition.to - transition.from) * progress
-    + transition.velocity * transition.duration * momentum;
+  // demand 렌더링 재개 직후 delta에 포함된 유휴 시간은 새 동작에서 제외한다.
+  let remaining = transition.started ? Math.max(delta, 0) : 0;
+  transition.started = true;
+  if (transition.phase === 'coasting') {
+    const coastTime = Math.abs(transition.velocity) > ALIGN_SPEED
+      ? Math.log(Math.abs(transition.velocity) / ALIGN_SPEED) / FRICTION : 0;
+    const elapsed = Math.min(remaining, coastTime);
+    const decay = Math.exp(-FRICTION * elapsed);
+    rotation.position += transition.velocity * (1 - decay) / FRICTION;
+    transition.velocity *= decay;
+    remaining -= elapsed;
+    if (elapsed < coastTime) return true;
+    transition.phase = 'aligning';
+  }
+  // x'' + 2ωx' + ω²(x-target) = 0의 해를 직접 계산해 프레임 간격에 따른 적분 오차를 피한다.
+  const offset = rotation.position - transition.to;
+  const coefficient = transition.velocity + ALIGN_FREQUENCY * offset;
+  const decay = Math.exp(-ALIGN_FREQUENCY * remaining);
+  rotation.position = transition.to + (offset + coefficient * remaining) * decay;
+  transition.velocity = (transition.velocity - ALIGN_FREQUENCY * coefficient * remaining) * decay;
+  if (Math.abs(rotation.position - transition.to) < 0.00015 && Math.abs(transition.velocity) < 0.002) {
+    rotation.position = transition.to;
+    rotation.transition = null;
+    return false;
+  }
   return true;
 }
