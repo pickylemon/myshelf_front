@@ -23,13 +23,18 @@ AppRoutes → ShelfPage (lazy)
 
 - 한 화면은 4면·3단·단당 최대 8권이다. 96권보다 많으면 묶음으로 분할하며 마지막 묶음도 버리지 않는다.
 - 회전 횟수 turn은 정수 목표값이고, normalizeFace로 현재 면 0~3을 얻는다. 반대 방향·여러 바퀴도 처리한다.
+- 드래그·프레임별 현재 위치와 정렬 경로는 `rotation` ref가 소유한다. [rotation.ts](../../src/features/bookshelf/model/rotation.ts)는 한 면을 1로 계산하며 Three.js에 의존하지 않는다. Canvas가 마지막에 라디안으로 변환한다.
 - BookInteraction은 browsing 또는 selected다. 선택 중에는 회전·묶음·표본 변경을 제한하고 Esc·닫기로 복귀한다.
 - 선택한 도서 객체는 현재 books에서 구한다. 별도 객체 복사본을 상태로 보관하지 않는다.
 - 목록과 3D는 ID 기반 콜백을 공유한다. 정보 패널은 일반 React DOM이다.
 
 ## 입력·접근성
 
-`BookshelfExperience`의 viewport가 pointer capture를 소유한다. 8px 미만의 흔들림과 세로 이동을 회전으로 처리하지 않는다. pointer cancel·capture 해제 시 오프셋을 정리하고, 드래그 후 발생하는 클릭은 억제한다.
+`BookshelfExperience`의 viewport가 pointer capture를 소유한다. 8px 미만의 흔들림은 회전으로 처리하지 않고, 임계값을 넘으면 가로·세로 방향을 고정한다. 세로 스크롤 도중 가로 회전으로 바뀌지 않게 한다. 드래그 후 발생하는 클릭은 억제한다.
+
+드래그 중에는 보간 지연 없이 현재 위치를 갱신한다. 화면 폭의 35%(최소 120px)를 한 면으로 사용하고, 한 제스처는 양쪽 두 면까지 제한한다. 놓을 때는 가까운 면으로 정렬하되 최근 100ms의 속도를 최대 0.35면의 예측에 사용한다. 0.08면 미만의 흔들림이나 놓기 전 100ms 이상 멈춘 동작에는 관성을 적용하지 않는다. 이 수치는 조작감 조정값이며 비즈니스 규칙이 아니다.
+
+버튼은 완만하게 출발하고, 드래그 후 정렬은 목표 방향의 제한된 시작 속도를 이어받아 320~560ms 동안 반동 없이 멈춘다. 정렬 중 다시 잡으면 현재 위치에서 이어진다. pointer cancel·capture 해제 시 관성 없이 가까운 면으로 정렬한다. `turn`과 면 버튼·목록은 목표 면을 나타내므로 실제 3D 정렬 완료보다 먼저 바뀔 수 있다.
 
 Raycaster 입력은 viewport의 실제 bounding rectangle을 기준으로 client 좌표를 보정한다. 페이지 여백·스크롤 때문에 다른 책이 선택되지 않도록 한다.
 
@@ -40,6 +45,7 @@ Raycaster 입력은 viewport의 실제 bounding rectangle을 기준으로 client
 - Three.js + React Three Fiber. 보조 3D 라이브러리·외부 자산·폰트 요청은 없다.
 - 책장·책·조명은 3D, 텍스트·정보·컨트롤은 일반 UI다. 책등·표지는 CanvasTexture로 만든다.
 - demand 렌더링·DPR 1~1.5·시간 기반 보간을 사용한다. 실제 객체 위치는 ref로 갱신하고 목표에 도달하면 프레임 요청을 멈춘다.
+- 새 정렬의 첫 프레임에서는 유휴 시간이 포함될 수 있는 delta를 제외한다. 이후 경과 시간으로 위치를 계산하고, 종료 시 목표값을 정확히 대입한다. reduced-motion이면 정렬 연출을 생략한다.
 - 책등 텍스처는 도서당 재사용, 큰 표지 텍스처는 선택한 도서에만 생성한다. 교체·해제 시 직접 만든 텍스처를 dispose한다.
 - lazy route와 lazy Canvas로 홈 번들과 3D 번들을 분리한다. 현재 3D 청크가 크다는 빌드 경고는 숨기지 않고 FE-1 기록에 남긴다.
 - reduced-motion은 matchMedia 구독으로 반영한다. WebGL 초기화 실패·context loss 시에도 목록·정보는 유지한다.

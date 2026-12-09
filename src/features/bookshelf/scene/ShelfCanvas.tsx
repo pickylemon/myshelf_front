@@ -1,18 +1,18 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { Canvas, events, useFrame, useThree } from '@react-three/fiber';
-import { Group, MathUtils } from 'three';
+import { Group } from 'three';
 import type { BookSlot } from '../model/layout';
+import { advanceRotation, type ShelfRotation } from '../model/rotation';
 import { BookMesh } from './BookMesh';
 
 export type ShelfCanvasProps = {
   slots: readonly BookSlot[];
-  turn: number;
   activeFace: number;
   selectedId: string | null;
   previewId: string | null;
   reducedMotion: boolean;
   viewportRef: RefObject<HTMLDivElement | null>;
-  dragAngle: RefObject<number>;
+  rotation: RefObject<ShelfRotation>;
   onReady: (invalidate: (() => void) | null) => void;
   onUnavailable: () => void;
   onPreview: (id: string | null) => void;
@@ -54,9 +54,9 @@ function RotatingShelf(props: ShelfCanvasProps) {
   useFrame(({ invalidate }, delta) => {
     const group = groupRef.current;
     if (!group) return;
-    const target = restAngle - props.turn * Math.PI / 2 + props.dragAngle.current;
-    group.rotation.y = props.reducedMotion ? target : MathUtils.damp(group.rotation.y, target, 9, Math.min(delta, 0.05));
-    if (Math.abs(group.rotation.y - target) > 0.0005) invalidate();
+    const moving = advanceRotation(props.rotation.current, delta, props.reducedMotion);
+    group.rotation.y = restAngle - props.rotation.current.position * Math.PI / 2;
+    if (moving) invalidate();
   });
 
   return (

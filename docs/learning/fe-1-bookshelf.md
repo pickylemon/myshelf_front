@@ -181,13 +181,13 @@ Readonly는 **타입 검사 규칙**이다. 실행 중 객체를 얼리는 Objec
 
 오른쪽 회전 버튼을 누르면 turn이라는 React 상태가 바뀐다. 이것은 책장이 **어디까지 돌아가야 하는지**를 정한다.
 
-실제로 움직이는 동안에는 현재 각도를 조금씩 목표에 가깝게 바꾼다. 매 순간의 각도까지 React 상태로 저장하지는 않는다.
+실제로 움직이는 동안에는 현재 위치를 시간에 따라 목표까지 이동시킨다. 드래그 중에는 손의 이동을 바로 반영한다. 매 순간의 위치까지 React 상태로 저장하지는 않는다.
 
 | 값 | 저장·갱신 방법 |
 |---|---|
 | 선택한 책, 회전 목표 turn | React state |
 | 3D 객체의 현재 위치·각도 | ref로 객체를 참조해 프레임마다 갱신 |
-| 드래그하는 동안의 임시 회전량 | dragAngle ref |
+| 드래그 위치·정렬 경로·경과 시간 | rotation ref |
 
 `useFrame()`은 3D 화면의 한 프레임을 그리기 전에 실행할 작업을 등록한다. 그 안에서 실제 Three 객체를 움직인다.
 
@@ -201,9 +201,21 @@ Readonly는 **타입 검사 규칙**이다. 실행 중 객체를 얼리는 Objec
 
 이 설정은 필요할 때 프레임을 그리도록 한다. 움직임이 남아 있으면 `invalidate()`로 다음 프레임을 요청하고, 목표에 도착하면 요청을 멈춘다. invalidate는 즉시 그리기를 실행하는 함수가 아니다.
 
-회전 속도는 이전 프레임부터 흐른 시간인 delta를 반영한다. 프레임마다 같은 각도를 더하는 방식과 달리, 화면 주사율에 따라 속도가 크게 달라지지 않도록 하기 위해서다.
+정렬은 이전 프레임부터 흐른 시간인 delta를 누적해 진행률을 구한다. 프레임마다 같은 각도를 더하는 방식과 달리, 화면 주사율에 따라 속도가 크게 달라지지 않도록 하기 위해서다. 새 정렬의 첫 delta에는 오래 멈춰 있던 시간이 포함될 수 있어 제외한다.
 
-**코드 위치:** [ShelfCanvas.tsx](../../src/features/bookshelf/scene/ShelfCanvas.tsx)의 `RotatingShelf`, `BookMesh`의 `useFrame`, `BookshelfExperience`의 turn·dragAngle.
+### 계산과 화면 출력을 나누면 무엇이 좋을까?
+
+이전에 작은 드래그에도 한 면을 넘기던 동작을 개선하면서, 회전 계산을 `rotation.ts`로 분리했다. 여기서는 한 면을 1로 표현한다. 0.25는 4분의 1면이고, 1은 다음 면이다.
+
+```ts
+const rotation = useRef<ShelfRotation>({ position: 0, transition: null });
+```
+
+실제 코드에서 가져온 선언이다. `<ShelfRotation>`은 ref 안에 넣는 값의 구조를 지정한다. `position`은 현재 위치이고, `transition: null`은 진행 중인 정렬이 없다는 뜻이다. 드래그 중에는 position을 직접 바꾸고, 놓으면 `settleRotation()`으로 정렬 경로를 만든다. `advanceRotation()`이 경과 시간에 맞게 위치를 갱신한다.
+
+이 함수들은 React나 Three.js를 몰라도 계산할 수 있다. 따라서 GPU 없이도 “작은 드래그는 복귀하는가”, “목표를 지나치지 않는가”를 테스트할 수 있다. 실제 손맛은 별도의 브라우저·사용자 확인이 필요하다.
+
+**코드 위치:** [ShelfCanvas.tsx](../../src/features/bookshelf/scene/ShelfCanvas.tsx)의 `RotatingShelf`, [rotation.ts](../../src/features/bookshelf/model/rotation.ts)의 `ShelfRotation`·`settleRotation()`·`advanceRotation()`, [BookshelfExperience.tsx](../../src/features/bookshelf/ui/BookshelfExperience.tsx)의 turn·rotation·pointerMove·pointerUp.
 
 ## 필요할 때 찾아보기
 

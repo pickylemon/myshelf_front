@@ -74,6 +74,53 @@ test('작은 화면에서도 선택 정보를 닫고 도서를 계속 탐색한�
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 });
 
+test('작은 드래그는 복귀하고 멈춘 뒤 놓으면 관성 없이 가까운 면에 정렬한다', async ({ page }) => {
+  await page.goto('/shelf');
+  await expect(page.locator('canvas[data-renderer="ready"]')).toBeVisible();
+  const viewport = page.getByRole('group', { name: '책장 회전', exact: true });
+  const bounds = await viewport.boundingBox();
+  if (!bounds) throw new Error('책장 영역이 없습니다.');
+  const x = bounds.x + bounds.width * 0.6;
+  const y = bounds.y + bounds.height * 0.8;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 12, y, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.getByRole('button', { name: '1번 면 보기' })).toHaveAttribute('aria-pressed', 'true');
+  // 정렬을 마친 뒤 다음 제스처를 시작한다.
+  await page.waitForTimeout(600);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - bounds.width * 0.08, y, { steps: 8 });
+  // 놓기 전에 멈춘 경우, 앞선 빠른 움직임을 flick으로 오인하지 않아야 한다.
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+  await expect(page.getByRole('button', { name: '1번 면 보기' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('complementary', { name: '선택한 책 정보' })).toHaveCount(0);
+});
+
+test('세로 제스처와 취소 후에도 회전 버튼을 계속 사용할 수 있다', async ({ page }) => {
+  await page.goto('/shelf');
+  await expect(page.locator('canvas[data-renderer="ready"]')).toBeVisible();
+  const viewport = page.getByRole('group', { name: '책장 회전', exact: true });
+  const bounds = await viewport.boundingBox();
+  if (!bounds) throw new Error('책장 영역이 없습니다.');
+  const x = bounds.x + bounds.width * 0.6;
+  const y = bounds.y + bounds.height * 0.8;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 10, y - 80, { steps: 8 });
+  await page.mouse.move(x - 100, y - 80, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.getByRole('button', { name: '1번 면 보기' })).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.down();
+  await page.mouse.move(x - 150, y - 80, { steps: 8 });
+  await viewport.dispatchEvent('pointercancel', { pointerId: 1 });
+  await page.mouse.up();
+  await page.getByRole('button', { name: '책장 오른쪽으로 회전' }).click();
+  await expect(page.getByRole('button', { name: '2번 면 보기' })).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('WebGL을 사용할 수 없어도 목록으로 책 정보를 확인한다', async ({ page }) => {
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;

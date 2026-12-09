@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDemoBooks } from './demoBooks';
-import { BOOKS_PER_PAGE, buildShelfPage, getDragTurn, getPageCount, normalizeFace } from './layout';
+import { BOOKS_PER_PAGE, buildShelfPage, getPageCount, normalizeFace } from './layout';
 
 describe('책장 배치', () => {
   it.each([0, 8, 72, 160])('%i권을 누락·중복·단 넘침 없이 배치한다', (count) => {
@@ -28,19 +28,7 @@ describe('책장 배치', () => {
   });
 });
 
-describe('회전 제스처', () => {
-  it('클릭 흔들림과 세로 스크롤은 회전으로 해석하지 않는다', () => {
-    expect(getDragTurn(7, 0, 800)).toBe(0);
-    expect(getDragTurn(20, 80, 800)).toBe(0);
-    expect(getDragTurn(0, 0, 0)).toBe(0);
-  });
-
-  it('좌우 드래그의 방향과 긴 드래그의 상한을 적용한다', () => {
-    expect(getDragTurn(-80, 2, 800)).toBe(1);
-    expect(getDragTurn(80, 2, 800)).toBe(-1);
-    expect(getDragTurn(-3000, 0, 800)).toBe(2);
-  });
-
+describe('회전 면', () => {
   it('여러 바퀴·역방향 회전에서도 올바른 면을 반환한다', () => {
     expect(normalizeFace(-1)).toBe(3);
     expect(normalizeFace(5)).toBe(1);

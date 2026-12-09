@@ -35,13 +35,3 @@ export function buildShelfPage(books: readonly DisplayBook[], page: number): rea
     return { book, face, row, x: (column - (rowLength - 1) / 2) * 0.28 };
   });
 }
-
-export const DRAG_THRESHOLD = 8;
-
-/** 세로 이동·작은 클릭 흔들림은 회전으로 해석하지 않는다. */
-export function getDragTurn(deltaX: number, deltaY: number, viewportWidth: number): number {
-  if (Math.abs(deltaX) < DRAG_THRESHOLD || Math.abs(deltaY) > Math.abs(deltaX)) return 0;
-  const distancePerFace = Math.max(viewportWidth * 0.35, 120);
-  const steps = Math.max(1, Math.round(Math.abs(deltaX) / distancePerFace));
-  return -Math.sign(deltaX) * Math.min(steps, 2);
-}

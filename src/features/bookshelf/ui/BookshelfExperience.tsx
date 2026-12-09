@@ -2,14 +2,19 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import type { BookInteraction } from '../model/book';
 import { createDemoBooks } from '../model/demoBooks';
 import { getBookAppearance } from '../model/appearance';
-import { buildShelfPage, DRAG_THRESHOLD, getDragTurn, getPageCount, normalizeFace } from '../model/layout';
+import { buildShelfPage, getPageCount, normalizeFace } from '../model/layout';
+import { DRAG_THRESHOLD, getDragPosition, getReleaseTurn, settleRotation, type ShelfRotation } from '../model/rotation';
 import { BookInformation } from './BookInformation';
 import { CanvasBoundary, CanvasFallback } from './CanvasBoundary';
 import { useReducedMotion } from './useReducedMotion';
 import styles from './Bookshelf.module.css';
 
 const ShelfCanvas = lazy(() => import('../scene/ShelfCanvas'));
-type Gesture = { pointerId: number; x: number; y: number; deltaX: number; deltaY: number; moved: boolean };
+type Gesture = {
+  pointerId: number; x: number; y: number; start: number;
+  moved: boolean; axis: 'horizontal' | 'vertical' | null;
+  samples: { position: number; time: number }[];
+};
 
 export function BookshelfExperience() {
   const [bookCount, setBookCount] = useState(72);
@@ -21,7 +26,7 @@ export function BookshelfExperience() {
   const [dragging, setDragging] = useState(false);
   const viewportRef = useRef<HTMLDivElement>(null);
   const invalidateRef = useRef<(() => void) | null>(null);
-  const dragAngle = useRef(0);
+  const rotation = useRef<ShelfRotation>({ position: 0, transition: null });
   const gesture = useRef<Gesture | null>(null);
   const suppressClick = useRef(false);
   const returnFocusRef = useRef<HTMLElement | null>(null);
@@ -68,28 +73,39 @@ export function BookshelfExperience() {
   const onUnavailable = useCallback(() => setCanvasFailed(true), []);
 
   function rotate(amount: number) {
-    if (selectedId) return;
-    setTurn(previous => previous + amount);
+    if (selectedId || gesture.current) return;
+    const target = turn + amount;
+    settleRotation(rotation.current, target);
+    setTurn(target);
     setInteraction({ kind: 'browsing', previewId: null });
+    invalidateRef.current?.();
   }
 
   function pointerDown(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0 || selectedId || gesture.current) return;
     suppressClick.current = false;
-    gesture.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, deltaX: 0, deltaY: 0, moved: false };
+    const start = rotation.current.position;
+    rotation.current.transition = null;
+    gesture.current = {
+      pointerId: event.pointerId, x: event.clientX, y: event.clientY, start,
+      moved: false, axis: null, samples: [{ position: start, time: event.timeStamp }],
+    };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
   function pointerMove(event: PointerEvent<HTMLDivElement>) {
     const current = gesture.current;
     if (!current || current.pointerId !== event.pointerId) return;
-    current.deltaX = event.clientX - current.x;
-    current.deltaY = event.clientY - current.y;
-    current.moved ||= Math.hypot(current.deltaX, current.deltaY) >= DRAG_THRESHOLD;
-    if (current.moved && Math.abs(current.deltaX) > Math.abs(current.deltaY)) {
+    const deltaX = event.clientX - current.x;
+    const deltaY = event.clientY - current.y;
+    current.moved ||= Math.hypot(deltaX, deltaY) >= DRAG_THRESHOLD;
+    if (current.moved && current.axis === null) current.axis = Math.abs(deltaX) > Math.abs(deltaY) ? 'horizontal' : 'vertical';
+    if (current.axis === 'horizontal') {
       setDragging(true);
       setInteraction(previous => previous.kind === 'selected' || previous.previewId === null ? previous : { kind: 'browsing', previewId: null });
-      dragAngle.current = (current.deltaX / event.currentTarget.clientWidth) * Math.PI;
+      rotation.current.position = getDragPosition(current.start, deltaX, event.currentTarget.clientWidth);
+      current.samples = current.samples.filter(sample => event.timeStamp - sample.time <= 100);
+      current.samples.push({ position: rotation.current.position, time: event.timeStamp });
       invalidateRef.current?.();
     }
   }
@@ -99,9 +115,14 @@ export function BookshelfExperience() {
     if (!current || current.pointerId !== event.pointerId) return;
     suppressClick.current = current.moved;
     gesture.current = null;
-    dragAngle.current = 0;
     setDragging(false);
-    if (current.moved) rotate(getDragTurn(current.deltaX, current.deltaY, event.currentTarget.clientWidth));
+    const first = current.samples[0];
+    const last = current.samples.at(-1);
+    const velocity = first && last && last.time > first.time && event.timeStamp - last.time < 100
+      ? (last.position - first.position) / (last.time - first.time) * 1000 : 0;
+    const target = current.axis === 'horizontal' ? getReleaseTurn(rotation.current.position, current.start, velocity) : turn;
+    settleRotation(rotation.current, target, velocity);
+    setTurn(target);
     invalidateRef.current?.();
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   }
@@ -109,8 +130,10 @@ export function BookshelfExperience() {
   function cancelGesture() {
     if (!gesture.current) return;
     suppressClick.current = true;
+    const target = gesture.current.axis === 'horizontal' ? Math.round(rotation.current.position) : turn;
     gesture.current = null;
-    dragAngle.current = 0;
+    settleRotation(rotation.current, target);
+    setTurn(target);
     setDragging(false);
     invalidateRef.current?.();
   }
@@ -153,8 +176,8 @@ export function BookshelfExperience() {
               <CanvasBoundary>
                 <Suspense fallback={<p className={styles.loading} role="status">책장을 준비하고 있어요…</p>}>
                   <ShelfCanvas
-                    slots={slots} turn={turn} activeFace={activeFace} selectedId={selectedId} previewId={previewId}
-                    viewportRef={viewportRef} dragAngle={dragAngle} reducedMotion={reducedMotion}
+                    slots={slots} activeFace={activeFace} selectedId={selectedId} previewId={previewId}
+                    viewportRef={viewportRef} rotation={rotation} reducedMotion={reducedMotion}
                     onReady={onReady} onUnavailable={onUnavailable} onPreview={preview} onSelect={selectFromCanvas}
                   />
                 </Suspense>
