@@ -1,0 +1,4 @@
+name: myshelf-auth
+description: FE-2에서 합의한 예정 계약의 로컬 모의 서버. 실제 백엔드 구현이 아님.
+port: 8081
+interceptRequests: true
