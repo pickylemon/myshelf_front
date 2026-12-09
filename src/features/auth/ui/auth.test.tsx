@@ -51,7 +51,8 @@ describe('인증 화면', () => {
     const navigation = within(screen.getByRole('navigation', { name: '주 메뉴' }));
     expect(navigation.queryByRole('link', { name: '내 서재' })).toBeNull();
     const user = userEvent.setup();
-    await user.click(navigation.getByRole('button', { name: '로그인 상태 다시 확인' }));
+    expect(navigation.getByRole('status').textContent).toContain('로그인을 확인할 수 없어요.');
+    await user.click(navigation.getByRole('button', { name: '다시 시도' }));
     expect(await navigation.findByRole('link', { name: '내 서재' })).toBeTruthy();
     expect(navigation.queryByRole('link', { name: '로그인' })).toBeNull();
     await user.click(navigation.getByRole('button', { name: '로그아웃' }));
