@@ -3,7 +3,9 @@ import { expect, test } from '@playwright/test';
 test('3D 책등에 마우스를 올려 미리보고 실제 책을 클릭한다', async ({ page }) => {
   await page.goto('/shelf');
   await expect(page.locator('canvas[data-renderer="ready"]')).toBeVisible();
-  const bounds = await page.getByRole('group', { name: '책장 회전', exact: true }).boundingBox();
+  const viewport = page.getByRole('group', { name: '책장 회전', exact: true });
+  await viewport.scrollIntoViewIfNeeded();
+  const bounds = await viewport.boundingBox();
   if (!bounds) throw new Error('책장 영역이 없습니다.');
   let title = '';
   // 책장 내부의 책등 영역을 탐색한다. 텍스트 위치나 GPU별 픽셀 차이에 고정하지 않는다.
@@ -46,7 +48,9 @@ test('책장 회전·목록 미리보기·책 선택·닫기를 연결한다', a
 test('드래그는 책 클릭으로 처리되지 않고 많은 도서는 묶음으로 탐색한다', async ({ page }) => {
   await page.goto('/shelf');
   await expect(page.locator('canvas[data-renderer="ready"]')).toBeVisible();
-  const bounds = await page.getByRole('group', { name: '책장 회전', exact: true }).boundingBox();
+  const viewport = page.getByRole('group', { name: '책장 회전', exact: true });
+  await viewport.scrollIntoViewIfNeeded();
+  const bounds = await viewport.boundingBox();
   if (!bounds) throw new Error('책장 영역이 없습니다.');
   await page.mouse.move(bounds.x + bounds.width * 0.65, bounds.y + bounds.height * 0.5);
   await page.mouse.down();
@@ -80,6 +84,7 @@ test('작은 드래그는 복귀하고 멈춘 뒤 놓으면 관성 없이 가까
   await page.goto('/shelf');
   await expect(page.locator('canvas[data-renderer="ready"]')).toBeVisible();
   const viewport = page.getByRole('group', { name: '책장 회전', exact: true });
+  await viewport.scrollIntoViewIfNeeded();
   const bounds = await viewport.boundingBox();
   if (!bounds) throw new Error('책장 영역이 없습니다.');
   const x = bounds.x + bounds.width * 0.6;
@@ -105,6 +110,7 @@ test('세로 제스처와 취소 후에도 회전 버튼을 계속 사용할 수
   await page.goto('/shelf');
   await expect(page.locator('canvas[data-renderer="ready"]')).toBeVisible();
   const viewport = page.getByRole('group', { name: '책장 회전', exact: true });
+  await viewport.scrollIntoViewIfNeeded();
   const bounds = await viewport.boundingBox();
   if (!bounds) throw new Error('책장 영역이 없습니다.');
   const x = bounds.x + bounds.width * 0.6;
@@ -127,6 +133,7 @@ test('빠르게 밀어 놓으면 관성으로 계속 돌고 다시 잡아 반대
   await page.goto('/shelf');
   await expect(page.locator('canvas[data-renderer="ready"]')).toBeVisible();
   const viewport = page.getByRole('group', { name: '책장 회전', exact: true });
+  await viewport.scrollIntoViewIfNeeded();
   const bounds = await viewport.boundingBox();
   if (!bounds) throw new Error('책장 영역이 없습니다.');
   const x = bounds.x + bounds.width * 0.65;
@@ -135,12 +142,13 @@ test('빠르게 밀어 놓으면 관성으로 계속 돌고 다시 잡아 반대
   await page.mouse.down();
   await page.mouse.move(x - bounds.width * 0.12, y, { steps: 4 });
   await page.mouse.up();
-  await expect(page.getByRole('button', { name: '1번 면 보기' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(viewport).toHaveAttribute('aria-busy', 'true');
   await page.waitForTimeout(100);
   await page.mouse.down();
   await page.mouse.move(x + bounds.width * 0.05, y, { steps: 8 });
   await page.waitForTimeout(150);
   await page.mouse.up();
+  await expect(viewport).toHaveAttribute('aria-busy', 'false');
   await expect(page.getByRole('complementary', { name: '선택한 책 정보' })).toHaveCount(0);
   await viewport.focus();
   await page.keyboard.press('ArrowRight');

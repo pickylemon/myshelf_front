@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
-import { Group, MathUtils } from 'three';
+import { Group, MathUtils, type Plane } from 'three';
 import type { BookSlot } from '../model/layout';
 import { getBookAppearance } from '../model/appearance';
 import { createBookTexture } from './bookTextures';
@@ -11,11 +11,12 @@ type BookMeshProps = {
   previewed: boolean;
   active: boolean;
   reducedMotion: boolean;
+  clippingPlanes?: Plane[] | null;
   onPreview: (id: string | null) => void;
   onSelect: (id: string) => void;
 };
 
-export function BookMesh({ slot, selected, previewed, active, reducedMotion, onPreview, onSelect }: BookMeshProps) {
+export function BookMesh({ slot, selected, previewed, active, reducedMotion, clippingPlanes = null, onPreview, onSelect }: BookMeshProps) {
   const groupRef = useRef<Group>(null);
   const { book } = slot;
   const appearance = getBookAppearance(book);
@@ -60,19 +61,19 @@ export function BookMesh({ slot, selected, previewed, active, reducedMotion, onP
     >
       <mesh castShadow={selected}>
         <boxGeometry args={[appearance.width, appearance.height, 0.54]} />
-        <meshStandardMaterial color="#e8dfc9" roughness={0.9} />
+        <meshStandardMaterial color="#e8dfc9" roughness={0.9} clippingPlanes={clippingPlanes} clipShadows />
       </mesh>
       <mesh position={[0, 0, 0.274]}>
         <planeGeometry args={[appearance.width, appearance.height]} />
-        <meshStandardMaterial map={spine} roughness={0.85} />
+        <meshStandardMaterial map={spine} roughness={0.85} clippingPlanes={clippingPlanes} />
       </mesh>
       <mesh position={[appearance.width / 2 + 0.002, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
         <planeGeometry args={[0.55, appearance.height]} />
-        <meshStandardMaterial key={cover ? 'textured' : 'solid'} map={cover} color={cover ? '#ffffff' : appearance.background} roughness={0.85} />
+        <meshStandardMaterial key={cover ? 'textured' : 'solid'} map={cover} color={cover ? '#ffffff' : appearance.background} roughness={0.85} clippingPlanes={clippingPlanes} />
       </mesh>
       <mesh position={[-appearance.width / 2 - 0.002, 0, 0]} rotation={[0, -Math.PI / 2, 0]}>
         <planeGeometry args={[0.55, appearance.height]} />
-        <meshStandardMaterial color={appearance.background} roughness={0.85} />
+        <meshStandardMaterial color={appearance.background} roughness={0.85} clippingPlanes={clippingPlanes} />
       </mesh>
     </group>
   );

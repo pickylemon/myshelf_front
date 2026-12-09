@@ -222,6 +222,29 @@ const rotation = useRef<ShelfRotation>({ position: 0, transition: null });
 ## 필요할 때 찾아보기
 
 <details>
+<summary>비교 실험에서는 왜 목표 구역과 표시 구역을 나눴을까?</summary>
+
+오른쪽 버튼을 누르는 즉시 다음 구역의 목록을 보여주면, 아직 화면에는 이전 책이 보이는데 다른 책이 선택 대상이 된다. 그래서 목표인 `turn`과 전환 완료된 구역인 `displayedTurn`을 나눴다.
+
+```text
+버튼 입력 → moving = true → 3D 전환 → onSettled → displayedTurn 갱신
+```
+
+이것은 설명용 흐름이다. 매 프레임 React 상태를 바꾸지는 않는다. 현재 좌표는 ref로 갱신하고, 도착했을 때만 완료 이벤트를 전달한다. 전환 중에는 책 선택과 중복 입력을 잠시 막는다.
+
+실험 목록의 타입도 한곳에서 얻는다. 다음은 실제 코드의 일부다.
+
+```ts
+export type ShelfExperiment = typeof shelfExperiments[number]['id'];
+```
+
+`typeof shelfExperiments`는 목록의 타입을 가져온다. `[number]`는 그 목록의 항목 하나의 타입, `['id']`는 항목의 id 타입을 뜻한다. 목록 선언 끝의 `as const` 덕분에 id가 일반 string 대신 `'original' | 'quarter' | 'cues' | 'frame' | 'rail'`로 유지된다. 실험 목록과 허용 타입을 따로 관리하다 누락하는 일을 줄인다.
+
+참조: [experiment.ts](../../src/features/bookshelf/model/experiment.ts)의 `shelfExperiments`·`ShelfExperiment`, [BookshelfExperience.tsx](../../src/features/bookshelf/ui/BookshelfExperience.tsx)의 `displayedTurn`·`onSettled`, [ShelfCanvas.tsx](../../src/features/bookshelf/scene/ShelfCanvas.tsx)의 `SceneMotion`.
+
+</details>
+
+<details>
 <summary>독서 상태 라벨의 긴 타입: Record&lt;DisplayBook['readingStatus'], string&gt;</summary>
 
 먼저 `DisplayBook['readingStatus']`부터 읽는다. 도서 타입에서 readingStatus 필드의 타입만 가져오는 문법이다. 그 결과는 세 상태 중 하나다.

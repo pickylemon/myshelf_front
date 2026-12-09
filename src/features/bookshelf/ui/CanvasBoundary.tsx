@@ -10,8 +10,9 @@ export function CanvasFallback() {
   );
 }
 
-export class CanvasBoundary extends Component<PropsWithChildren, { failed: boolean }> {
+export class CanvasBoundary extends Component<PropsWithChildren<{ onUnavailable?: () => void }>, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() { this.props.onUnavailable?.(); }
   render() { return this.state.failed ? <CanvasFallback /> : this.props.children; }
 }
