@@ -29,8 +29,9 @@ const server = http.createServer(async (req, res) => {
   }
   function problem(status, code) { reply(status, { type: 'about:blank', title: 'Mock API Error', status, code }); }
   try {
-    const path = new URL(req.url, 'http://localhost').pathname.replace(/^\/api(?=\/)/, '');
+    const path = new URL(req.url, 'http://localhost').pathname;
     if (req.method === 'GET' && path === '/__mock/health') return reply(200, { mock: true });
+    if (!path.startsWith('/api/')) return problem(404, 'NOT_FOUND');
     if (req.method !== 'GET') {
       const allowedOrigin = /^http:\/\/(127\.0\.0\.1|localhost):(4173|5173)$/.test(req.headers.origin ?? '');
       if (req.headers['x-myshelf-request'] !== 'browser' || !allowedOrigin) return problem(403, 'CSRF_REJECTED');
@@ -42,11 +43,11 @@ const server = http.createServer(async (req, res) => {
     }
     let body;
     try { body = text ? JSON.parse(text) : {}; } catch { return problem(400, 'INVALID_REQUEST'); }
-    if (req.method === 'POST' && (path === '/users' || path === '/auth/login')) {
+    if (req.method === 'POST' && (path === '/api/users' || path === '/api/auth/login')) {
       const { email, password } = body;
       if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
           typeof password !== 'string' || !password.trim()) return problem(400, 'INVALID_REQUEST');
-      if (path === '/users') {
+      if (path === '/api/users') {
         if (!/^[\x21-\x7e]{8,64}$/.test(password)) return problem(400, 'INVALID_REQUEST');
         if (users.has(email)) return problem(409, 'DUPLICATE_EMAIL');
         const user = { id: randomUUID(), passwordHash: hash(password) };
@@ -65,7 +66,7 @@ const server = http.createServer(async (req, res) => {
       return token ? hash(token.slice(cookieName.length + 1)) : '';
     }
     function getSession() { return refreshTokens.get(getRefreshHash()); }
-    if (req.method === 'POST' && path === '/auth/refresh') {
+    if (req.method === 'POST' && path === '/api/auth/refresh') {
       const session = getSession();
       if (!session || session.revoked || session.expiresAt <= Date.now()) {
         res.setHeader('Set-Cookie', cookie('', 0));
@@ -78,13 +79,13 @@ const server = http.createServer(async (req, res) => {
       }
       return reply(200, issue(session, res));
     }
-    if (req.method === 'POST' && path === '/auth/logout') {
+    if (req.method === 'POST' && path === '/api/auth/logout') {
       const session = getSession();
       if (session) session.revoked = true;
       res.setHeader('Set-Cookie', cookie('', 0));
       return reply(204);
     }
-    if (req.method === 'GET' && path === '/shelves') {
+    if (req.method === 'GET' && path === '/api/shelves') {
       const access = accessTokens.get(hash((req.headers.authorization ?? '').replace(/^Bearer /, '')));
       if (!access || access.expiresAt <= Date.now()) return problem(401, 'AUTHENTICATION_FAILED');
       return reply(200, []);
