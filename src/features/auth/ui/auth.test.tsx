@@ -83,6 +83,16 @@ describe('인증 화면', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it('로그인 응답 형식 오류를 서버 연결 오류로 안내하지 않는다', async () => {
+    const session = new AuthSession(vi.fn(), vi.fn().mockResolvedValue({}), direct);
+    renderAuth(session, '/login');
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('이메일'), 'reader@example.test');
+    await user.type(screen.getByLabelText('비밀번호', { exact: true }), crypto.randomUUID());
+    await user.click(screen.getByRole('button', { name: '로그인' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('서버 응답을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.');
+  });
+
   it('로그인 중 중복 제출을 막고 401을 입력 오류로 표시한다', async () => {
     let reject!: (reason: unknown) => void;
     const send = vi.fn(() => new Promise<unknown>((_resolve, no) => { reject = no; }));

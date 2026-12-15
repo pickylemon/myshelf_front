@@ -5,6 +5,11 @@ interface Token {
   accessTokenExpiresAt: number;
 }
 
+export interface AuthCapabilities {
+  readonly refresh: boolean;
+  readonly serverLogout: boolean;
+}
+
 export interface Credentials { email: string; password: string }
 export type AuthStatus = 'checking' | 'anonymous' | 'authenticated' | 'unavailable';
 export interface AuthState {
@@ -21,8 +26,10 @@ type Lock = <T>(operation: () => Promise<T>) => Promise<T>;
 type Event = 'login' | 'logout';
 
 function parseToken(value: unknown): Token {
-  if (!isRecord(value) || typeof value.accessToken !== 'string' || !value.accessToken ||
-      typeof value.accessTokenExpiresAt !== 'string') throw new ResponseFormatError();
+  if (!isRecord(value) || typeof value.accessToken !== 'string' || !value.accessToken) {
+    throw new ResponseFormatError();
+  }
+  if (typeof value.accessTokenExpiresAt !== 'string') throw new ResponseFormatError();
   const expiresAt = Date.parse(value.accessTokenExpiresAt);
   if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) throw new ResponseFormatError();
   return { accessToken: value.accessToken, accessTokenExpiresAt: expiresAt };
@@ -30,7 +37,7 @@ function parseToken(value: unknown): Token {
 
 async function browserLock<T>(operation: () => Promise<T>): Promise<T> {
   // 쿠키를 공유하는 다른 탭에서도 교체 응답을 받은 뒤 다음 요청을 보낸다.
-  if (!navigator.locks) throw new Error('ログインには Web Locks 対応ブラウザーが必要です。');
+  if (!navigator.locks) throw new Error('로그인에 필요한 브라우저 기능을 사용할 수 없습니다.');
   return navigator.locks.request('myshelf-auth', operation);
 }
 
@@ -47,6 +54,7 @@ export class AuthSession {
     private readonly clearUserData: () => void,
     private readonly send: Send = request,
     private readonly lock: Lock = browserLock,
+    private readonly capabilities: AuthCapabilities = { refresh: true, serverLogout: true },
   ) {}
 
   getSnapshot = (): AuthState => this.state;
@@ -95,11 +103,19 @@ export class AuthSession {
 
   restore = async () => {
     if (this.state.logoutPending) return;
+    if (!this.capabilities.refresh) {
+      if (!this.token) this.update('anonymous');
+      return;
+    }
     if (!this.token) this.update('checking');
     try { await this.refresh(); } catch { /* refresh가 상태를 반영한다. */ }
   };
 
   private refresh(): Promise<void> {
+    if (!this.capabilities.refresh) {
+      this.invalidate('anonymous');
+      return Promise.reject(new SessionChangedError());
+    }
     if (this.refreshing) return this.refreshing;
     const epoch = this.epoch;
     const run = this.lock(async () => {
@@ -145,6 +161,11 @@ export class AuthSession {
   logout = (): Promise<void> => {
     if (this.loggingOut) return this.loggingOut;
     this.invalidate('anonymous');
+    // 서버 API의 준비 여부는 토큰 응답 필드와 독립적으로 지정한다.
+    if (!this.capabilities.serverLogout) {
+      this.broadcast('logout');
+      return Promise.resolve();
+    }
     this.update('anonymous', true);
     this.broadcast('logout');
     const epoch = this.epoch;
@@ -164,7 +185,9 @@ export class AuthSession {
   protectedRequest = async (path: string, options: Omit<RequestOptions, 'accessToken'> = {}): Promise<unknown> => {
     const epoch = this.epoch;
     if (this.state.status !== 'authenticated') throw new SessionChangedError();
-    if (!this.token || this.token.accessTokenExpiresAt <= Date.now()) await this.refresh();
+    if (!this.token || this.token.accessTokenExpiresAt <= Date.now()) {
+      await this.refresh();
+    }
     this.assertCurrent(epoch);
     const token = this.token?.accessToken;
     if (!token) throw new SessionChangedError();
@@ -176,6 +199,10 @@ export class AuthSession {
     } catch (error) {
       this.assertCurrent(epoch);
       if (!(error instanceof ApiError) || error.status !== 401 || error.code !== 'AUTHENTICATION_FAILED') throw error;
+      if (!this.capabilities.refresh) {
+        this.invalidate('anonymous');
+        throw error;
+      }
       if (this.token?.accessToken === token) await this.refresh();
       this.assertCurrent(epoch);
       if ((options.method ?? 'GET') !== 'GET') throw error;

@@ -1,11 +1,12 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { ApiError } from '../../../shared/api/http';
+import { ApiError, ResponseFormatError } from '../../../shared/api/http';
 import { useAuth } from '../model/context';
 import { safeReturnTo } from '../model/returnTo';
 import styles from './auth.module.css';
 
 function errorMessage(error: unknown): string {
+  if (error instanceof ResponseFormatError) return '서버 응답을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.';
   if (error instanceof ApiError) {
     if (error.code === 'INVALID_CREDENTIALS') return '이메일 또는 비밀번호를 확인해 주세요.';
     if (error.code === 'DUPLICATE_EMAIL') return '이미 가입된 이메일입니다. 로그인해 주세요.';
