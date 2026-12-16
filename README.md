@@ -4,7 +4,44 @@
 
 ## 현재 상태
 
-초기 설계와 개발 로드맵을 합의한 상태다. 앱 코드·패키지·실행 환경은 아직 생성하지 않았다. 실행·빌드·테스트 명령은 FE-0에서 실제 구성과 함께 추가한다.
+FE-0 기반 구축과 실행 검증을 마치고 사용자 검토를 기다리고 있다. 앱 진입점·화면 이동·공통 스타일·Provider와 검증 도구를 구성했다. 린트·타입 검사·컴포넌트 테스트·빌드는 에이전트 환경에서 통과했고, Chromium E2E는 사용자 일반 PowerShell에서 정상 종료를 확인했다. [FE-0 검증 기록](docs/planning/feature-fe-0-foundation.md)을 참고한다.
+
+## 개발 환경과 명령
+
+Node.js 24와 npm을 사용한다. `.nvmrc`와 package.json의 engines를 기준으로 맞춘다.
+
+```powershell
+npm ci
+npm run dev
+```
+
+개발 주소는 `http://127.0.0.1:5173`이다. 포트를 이미 사용 중이면 다른 주소로 자동 변경하지 않고 실패한다. 현재 화면은 홈(`/`), 소개(`/about`), 없는 주소 안내이며 백엔드를 호출하지 않는다. `/api` 프록시는 로컬 백엔드 `http://localhost:8080`으로 연결하도록 구성했다.
+
+```powershell
+npm run check
+npx playwright install chromium
+npm run test:e2e
+```
+
+- `check`: ESLint·Vitest·프로덕션 빌드(build에 타입 검사 포함)
+- `test:watch`: Vitest 감시 모드
+- `test:e2e`: 기존 dist 산출물을 preview 서버로 열어 Chromium에서 검증. 먼저 build 또는 check를 실행한다.
+- `preview`: 빌드 결과 로컬 확인. 운영 서버를 대신하지 않는다.
+
+package-lock.json에 기록한 의존성 버전을 `npm ci`로 설치한다. Playwright 패키지는 npm 의존성이고, `playwright install chromium`은 별도의 테스트용 브라우저 다운로드다. 브라우저 다운로드에는 npm registry 외 별도 다운로드 도메인 접속이 필요하다. 일반 PowerShell의 설치·E2E는 사용자가 확인했다. 샌드박스 환경 제약을 해결하기 위한 별도 실행 옵션은 프로젝트에 유지하지 않는다.
+
+## 코드 구성
+
+```text
+src/
+├── app/            # 라우터·Provider·공통 레이아웃
+├── pages/          # 홈·소개·없는 주소 화면
+├── shared/styles/ # 디자인 변수·전역 스타일
+└── test/           # 공통 테스트 정리
+e2e/                # 빌드 결과를 대상으로 하는 브라우저 테스트
+```
+
+features 디렉터리와 3D·인증 패키지는 해당 기능을 구현할 때 추가한다. 초기 홈의 책 그림은 CSS 장식이며 FE-1의 3D 책장 구현과 구분한다.
 
 ## 확정한 기술 방향
 
@@ -23,5 +60,8 @@
 - [초기 설계와 인증 목표](docs/planning/frontend-design.md)
 - [Feature 로드맵](docs/planning/roadmap.md)
 - [문서 관리 가이드](docs/documentation-guide.md)
+- [현재 앱 구조](docs/architecture/frontend-foundation.md)
+- [FE-0 범위·검증 기록](docs/planning/feature-fe-0-foundation.md)
+- [FE-0 React·TypeScript 학습](docs/learning/fe-0-foundation.md)
 
 Feature별 범위를 합의한 뒤 세부 설계·구현·검증과 브랜치 생성·로컬 커밋은 에이전트가 수행한다. Feature 완료 시 커밋 목록·주요 변경·검증 결과를 보고하고 사용자 검토 후 다음 단계 진행 여부를 결정한다. Push·PR 생성·Merge는 사용자가 직접 수행한다. 세부 Git 원칙은 [AGENTS.md](AGENTS.md)를 따른다.
