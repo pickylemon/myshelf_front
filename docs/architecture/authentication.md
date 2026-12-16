@@ -1,6 +1,6 @@
 # 프론트엔드 인증 구조와 예정 API 계약
 
-> 프론트엔드는 구현했다. 아래 Refresh·로그아웃·만료 시각 응답은 사용자 승인 하에 가정한 계약이며 실제 백엔드에 아직 구현되지 않았다.
+> 프론트엔드는 구현했다. 2026-12-15 백엔드 소스에서 로그인 시 Refresh Token 발급·해시 저장·쿠키 전달과 만료 시각 반환을 확인했다. 재발급·서버 로그아웃의 완성 여부와 실제 연동은 별도 확인이 필요하다. 아래 /api 접두사는 사용자가 백엔드에 적용하기로 한 계약이다.
 > 현행 백엔드의 기준은 [백엔드 인증 구조](../../../myshelf/docs/architecture/authentication.md)다. 진행·실행 결과는 [FE-2](../planning/feature-fe-2-authentication.md)를 따른다.
 
 ## 책임과 상태
@@ -26,16 +26,18 @@
 
 ## 예정 계약
 
-브라우저는 `/api` 접두사를 사용한다. Vite 개발/preview 프록시는 이를 제거해 백엔드 경로로 전달한다. 기본 대상은 `http://localhost:8080`, 로컬 모의 서버를 사용할 때만 `MYSHELF_API_TARGET=http://127.0.0.1:8081`로 바꾼다.
+브라우저와 백엔드는 같은 `/api` 경로를 사용한다. 공통 HTTP 함수는 `/auth/login`을 받아 `/api/auth/login`으로 요청하고, Vite 개발/preview 프록시는 이 경로를 그대로 전달한다. 호출자가 `/api`를 다시 붙이지 않는다. 기본 대상은 `http://localhost:8080`, 로컬 모의 서버를 사용할 때만 `MYSHELF_API_TARGET=http://127.0.0.1:8081`로 바꾼다. 대상 주소에는 /api를 추가하지 않는다.
 
 | 백엔드 경로 | 요청 | 성공 | 실패 계약 |
 |---|---|---|---|
-| `POST /users` | JSON `{ email, password }` | 201·JSON UUID 문자열 | 400 입력 오류, 409·`DUPLICATE_EMAIL` |
-| `POST /auth/login` | JSON `{ email, password }` | 200·토큰 응답 + Refresh 쿠키 | 401·`INVALID_CREDENTIALS` |
-| `POST /auth/refresh` | JSON 본문/Bearer 없이 Refresh 쿠키 | 200·같은 토큰 응답 + 교체 쿠키 | 401·`REFRESH_AUTHENTICATION_FAILED` |
-| `POST /auth/logout` | JSON 본문/Bearer 없이 Refresh 쿠키 | 204·현재 로그인 폐기 + 쿠키 제거. 없거나 만료된 경우도 204 | 5xx/연결 실패는 처리 완료로 간주하지 않음 |
+| `POST /api/users` | JSON `{ email, password }` | 201·JSON UUID 문자열 | 400 입력 오류, 409·`DUPLICATE_EMAIL` |
+| `POST /api/auth/login` | JSON `{ email, password }` | 200·토큰 응답 + Refresh 쿠키 | 401·`INVALID_CREDENTIALS` |
+| `POST /api/auth/refresh` | JSON 본문/Bearer 없이 Refresh 쿠키 | 200·같은 토큰 응답 + 교체 쿠키 | 401·`REFRESH_AUTHENTICATION_FAILED` |
+| `POST /api/auth/logout` | JSON 본문/Bearer 없이 Refresh 쿠키 | 204·현재 로그인 폐기 + 쿠키 제거. 없거나 만료된 경우도 204 | 5xx/연결 실패는 처리 완료로 간주하지 않음 |
 
-토큰 응답은 `{ accessToken: string, accessTokenExpiresAt: string }`이다. 만료 시각은 JWT의 `exp`와 같은 UTC 시각을 ISO 8601 형식으로 전달한다. 프론트는 비어 있지 않은 토큰과 파싱 가능한 미래 만료 시각을 검사한다. **현행 백엔드의 `{ accessToken }`만 있는 응답은 이 계약과 다르므로 연동 전 수정이 필요하다.**
+토큰 응답은 `{ accessToken: string, accessTokenExpiresAt: string }`이다. 만료 시각은 JWT의 `exp`와 같은 UTC 시각을 ISO 8601 형식으로 전달한다. 프론트는 비어 있지 않은 토큰과 파싱 가능한 미래 만료 시각을 검사한다.
+
+2026-12-15 소스 검토에서는 로그인 응답의 Instant accessTokenExpiresAt과 Refresh 쿠키 발급을 확인했다. /api 경로 전환 후 실제 JSON 직렬화·쿠키 전송은 다시 확인해야 하며, 재발급·서버 로그아웃의 준비 여부와는 구분한다.
 
 보호 API는 기존 `401 / AUTHENTICATION_FAILED`를 기준으로 갱신한다. 공개 로그인 실패·403·네트워크 오류·5xx에는 같은 자동 갱신을 적용하지 않는다. 오류 본문을 읽지 못해도 HTTP 상태를 보존하고, 서버의 임의 detail을 화면에 그대로 출력하지 않는다. 400 입력 오류는 현재 백엔드에 필드별 통일 계약이 없으므로 화면에서 일반 안내를 제공한다.
 
@@ -44,7 +46,7 @@
 ## 쿠키와 CSRF의 계약 가정
 
 - Refresh 쿠키 이름: `myshelf_refresh`. `HttpOnly`, `SameSite=Lax`, Domain 생략.
-- 브라우저 기준 Path: `/api/auth`. 서버 내부 `/auth`와 혼동하지 않는다. 생성/교체/삭제에서 같은 Path·Domain을 사용한다.
+- 쿠키 Path: `/api/auth`. 브라우저 요청과 백엔드 API 경로에 같은 접두사를 사용한다. 생성/교체/삭제에서 같은 Path·Domain을 사용한다. Cookie Path는 프록시가 제거하거나 복원하지 않는다.
 - 운영은 HTTPS·Secure 필수다. 로컬 HTTP 모의 서버만 Secure를 생략한다.
 - 최초 로그인 기준 최대 7일이다. 회전 시 남은 수명만 쿠키에 반영하고 서버도 최초 만료 시각을 검사한다.
 - POST/PATCH/DELETE에는 `X-MyShelf-Request: browser`를 요구하고, 서버는 허용한 Origin도 검증한다. 외부 Origin에 자격 증명 요청을 허용하지 않는다. 헤더 값은 비밀값이 아니며, 외부 사이트의 일반 폼 제출을 거절하는 용도다.
@@ -53,7 +55,7 @@
 
 ## 복원·갱신·로그아웃 흐름
 
-앱 시작 시 `/auth/refresh`를 한 번 요청해 인증을 복원한다. 401이면 비로그인, 연결 실패·5xx·응답 형식 오류는 확인 불가로 처리한다. 공개 홈·소개·로그인 화면은 복원 실패에도 볼 수 있다.
+앱 시작 시 `/api/auth/refresh`를 한 번 요청해 인증을 복원한다. 401이면 비로그인, 연결 실패·5xx·응답 형식 오류는 확인 불가로 처리한다. 공개 홈·소개·로그인 화면은 복원 실패에도 볼 수 있다.
 
 보호 요청은 서버가 전달한 만료 시각이 지났다면 먼저 갱신한다. 그 밖에는 원래 요청을 보내고 `401 / AUTHENTICATION_FAILED`에 한해 갱신한다. 같은 탭의 동시 갱신은 Promise 한 개를 공유한다. GET은 갱신 후 최대 한 번 재실행하며 재실행마저 인증 실패하면 인증을 정리한다. 쓰기 요청은 갱신 후에도 자동 재실행하지 않고 호출자에게 실패를 전달한다. FE-3 이후 호출 화면이 이를 안내하고 사용자가 결과를 확인하게 해야 한다. 별도의 Query/Mutation 재시도도 API 성격에 따라 명시해야 한다.
 
@@ -66,6 +68,8 @@
 ## 로컬 모의 서버
 
 [모의 서버](../../postman/mocks/auth/default.js)는 Node 내장 모듈만 사용하고 `127.0.0.1:8081`에서 실행한다. 최초 상태에는 계정이 없으며 재시작하면 모든 기록이 사라진다. 가짜 이메일·새 비밀번호로 회원가입해 사용한다. 실제 계정을 입력하거나 외부에 배포하지 않는다.
+
+모의 서버도 업무 API의 /api 접두사를 제거하지 않는다. /api 없는 요청과 /api/api 중복 경로는 404로 거절해 잘못된 프록시 설정을 드러낸다. `/__mock/health`만 로컬 테스트 서버의 시작 확인용 예외다. Playwright는 전용 18081 포트에서 모의 서버를 시작해 수동 개발용 8081과 분리하고, 프록시를 통과한 가입·로그인·쿠키 재발급·로그아웃과 잘못된 접두사 경로를 검사한다. 이 검사는 실제 백엔드 기능 완성을 뜻하지 않는다.
 
 가입 뒤 로그인 가능한 상태, Refresh 교체와 이전 토큰 재사용 시 해당 로그인 폐기, 로그아웃, 최소 보호 조회를 제공한다. 서버 기록의 수명은 최초 로그인 기준이며 기존 Access Token은 로그아웃으로 제거하지 않는다. 모의 토큰은 난수이고 실제 JWT 검증·PostgreSQL·Spring Security 필터를 재현하지 않는다. 추가 CLI 설치·로그인·외부 게시 없이 Node로 직접 실행한다.
 

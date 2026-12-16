@@ -25,6 +25,8 @@
 
 실제 서버 데이터의 Query 사용 사례는 FE-3 이후 추가한다. 현재 인증에서 QueryClient를 비우는 코드는 있지만, 실제 도서 목록을 Query로 읽는 기능이 구현된 것은 아니다.
 
+FE-2 후속 경로 통일은 [API 요청 경계](typescript/api-request-boundary.md)에서 읽는다. 공통 함수의 문자열 인자·옵션 타입과 실제 /api 요청, 프록시·쿠키의 책임을 Java/Spring의 경로 설정과 비교한다.
+
 ## 기본 범위에서 제외하는 내용
 
 CSS·색·가구 좌표·애니메이션 보간·Three.js 상세 API는 기본 학습 대상이 아니다. 기존 GPU 자원 정리와 전환 동작의 고유한 기록은 [책장 렌더링 보충](rendering/bookshelf-prototype-notes.md)에 남겼다. 자원 정리의 일반 React 원리는 핵심 문서에서 먼저 읽을 수 있다.
