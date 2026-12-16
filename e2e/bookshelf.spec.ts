@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { loginForTest } from './auth-fixture';
+
+test.beforeEach(async ({ context }) => { await loginForTest(context.request); });
 
 test('3D 책등에 마우스를 올려 미리보고 실제 책을 클릭한다', async ({ page }) => {
   await page.goto('/shelf');

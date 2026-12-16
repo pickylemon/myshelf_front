@@ -1,8 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import styles from './AppShell.module.css';
+import { AuthControls } from '../../features/auth/ui/AuthControls';
+import { useAuth } from '../../features/auth/model/context';
 
 export function AppShell() {
+  const { state } = useAuth();
   const { pathname } = useLocation();
   const previousPath = useRef(pathname);
   const mainRef = useRef<HTMLElement>(null);
@@ -12,6 +15,8 @@ export function AppShell() {
       '/': '나만의 작은 서재',
       '/about': 'MyShelf 소개',
       '/shelf': '취향이 머무는 책장',
+      '/login': '로그인',
+      '/signup': '회원가입',
     };
     document.title = `MyShelf — ${titles[pathname] ?? '페이지를 찾을 수 없습니다'}`;
 
@@ -33,8 +38,10 @@ export function AppShell() {
         </Link>
         <nav className={styles.navigation} aria-label="주 메뉴">
           <NavLink to="/" end>홈</NavLink>
-          <NavLink to="/shelf">내 서재</NavLink>
+          {state.status === 'authenticated' && <NavLink to="/shelf">내 서재</NavLink>}
+          {state.status === 'checking' && <span className={styles.shelfPlaceholder} aria-hidden="true" />}
           <NavLink to="/about">MyShelf 소개</NavLink>
+          <div className={styles.authControls}><AuthControls /></div>
         </nav>
       </header>
       <main id="main-content" className={styles.main} ref={mainRef} tabIndex={-1}>

@@ -18,7 +18,11 @@ export default tseslint.config(
     },
   },
   {
-    files: ['*.{js,ts}', 'e2e/**/*.ts'],
+    files: ['*.{js,ts}', 'e2e/**/*.ts', 'postman/mocks/**/*.js'],
     languageOptions: { globals: globals.node },
+  },
+  {
+    files: ['postman/mocks/**/*.js'],
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
 );

@@ -14,9 +14,14 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
   ],
-  webServer: {
+  webServer: [{
+    command: 'node postman/mocks/auth/default.js',
+    url: 'http://127.0.0.1:8081/__mock/health',
+    reuseExistingServer: false,
+  }, {
     command: 'node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4173 --strictPort',
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: false,
-  },
+    env: { MYSHELF_API_TARGET: 'http://127.0.0.1:8081' },
+  }],
 });
