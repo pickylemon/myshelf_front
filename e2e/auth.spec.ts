@@ -39,6 +39,23 @@ test('회원가입·로그인 오류·로그인·새로고침 복원·로그아�
   await expect(page.getByRole('heading', { name: '다시 만나 반가워요.' })).toBeVisible();
 });
 
+test('만료 시각 없는 이전 로그인 응답은 연결 오류와 구분해 안내한다', async ({ page }) => {
+  await page.route('**/api/auth/login', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ accessToken: randomUUID() }),
+  }));
+  await page.route('**/api/auth/refresh', route => route.fulfill({
+    status: 401, contentType: 'application/problem+json', body: JSON.stringify({ status: 401 }),
+  }));
+  await page.goto('/login');
+  await page.getByLabel('이메일', { exact: true }).fill('reader@example.test');
+  await page.getByLabel('비밀번호', { exact: true }).fill(randomUUID());
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
+  await expect(page).toHaveURL('/login');
+  await expect(page.getByRole('alert')).toHaveText('서버 응답을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.');
+  await expect(page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '내 서재' })).toHaveCount(0);
+});
+
 test('여러 브라우저 탭이 동시에 복원해도 토큰 교체가 충돌하지 않고 로그아웃을 공유한다', async ({ context }) => {
   await loginForTest(context.request);
   const first = await context.newPage();

@@ -140,8 +140,64 @@ describe('인증 생명주기', () => {
     expect(session.getSnapshot().logoutPending).toBe(false);
   });
 
-  it('Access Token만 있는 현행 응답을 예정 계약의 성공으로 오인하지 않는다', async () => {
+  it('만료 시각 없는 이전 로그인 응답을 거절한다', async () => {
     const session = new AuthSession(vi.fn(), vi.fn().mockResolvedValue({ accessToken: 'legacy' }), direct);
+    await expect(session.login(credentials())).rejects.toBeInstanceOf(ResponseFormatError);
+    expect(session.getSnapshot().status).toBe('anonymous');
+  });
+
+  it('만료 시각을 받아도 갱신 API가 비활성이면 401에서 재로그인 상태로 전환한다', async () => {
+    const send = vi.fn(async (path: string): Promise<unknown> => {
+      if (path === '/auth/login') return token('current');
+      throw unauthorized();
+    });
+    const session = new AuthSession(vi.fn(), send, direct, { refresh: false, serverLogout: true });
+    await session.login(credentials());
+    await expect(session.protectedRequest('/shelves')).rejects.toBeInstanceOf(ApiError);
+    expect(session.getSnapshot().status).toBe('anonymous');
+    expect(send.mock.calls.map(([path]) => path)).toEqual(['/auth/login', '/shelves']);
+  });
+
+  it('서버 로그아웃 비활성 시 만료 시각과 무관하게 로컬 인증과 캐시를 정리한다', async () => {
+    const send = vi.fn().mockResolvedValue(token('current'));
+    const clear = vi.fn();
+    const session = new AuthSession(clear, send, direct, { refresh: true, serverLogout: false });
+    await session.login(credentials());
+    clear.mockClear();
+    await session.logout();
+    expect(session.getSnapshot()).toEqual({ status: 'anonymous', logoutPending: false });
+    expect(clear).toHaveBeenCalledOnce();
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it('갱신 비활성 시 시작 복원을 요청하지 않고 서버 로그아웃은 독립적으로 사용할 수 있다', async () => {
+    const send = vi.fn().mockResolvedValueOnce(token('current')).mockResolvedValueOnce(undefined);
+    const session = new AuthSession(vi.fn(), send, direct, { refresh: false, serverLogout: true });
+    await session.restore();
+    expect(session.getSnapshot().status).toBe('anonymous');
+    expect(send).not.toHaveBeenCalled();
+    await session.login(credentials());
+    await session.logout();
+    expect(send.mock.calls.map(([path]) => path)).toEqual(['/auth/login', '/auth/logout']);
+  });
+
+  it('갱신 비활성 시 서버 만료 시각이 지나면 업무 요청 전에 재로그인 상태로 전환한다', async () => {
+    vi.useFakeTimers();
+    try {
+      const send = vi.fn().mockResolvedValue(token('current'));
+      const session = new AuthSession(vi.fn(), send, direct, { refresh: false, serverLogout: false });
+      await session.login(credentials());
+      vi.advanceTimersByTime(60_001);
+      await expect(session.protectedRequest('/shelves')).rejects.toBeInstanceOf(SessionChangedError);
+      expect(session.getSnapshot().status).toBe('anonymous');
+      expect(send).toHaveBeenCalledOnce();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('제공된 만료 시각이 잘못된 경우 로그인 성공으로 처리하지 않는다', async () => {
+    const session = new AuthSession(vi.fn(), vi.fn().mockResolvedValue({
+      accessToken: 'legacy', accessTokenExpiresAt: 'invalid-date',
+    }), direct);
     await expect(session.login(credentials())).rejects.toBeInstanceOf(ResponseFormatError);
     expect(session.getSnapshot().status).toBe('anonymous');
   });

@@ -40,7 +40,7 @@ main.tsx
 - Node.js 24·npm을 사용하고 package-lock.json으로 의존성을 재현한다. 실제 버전은 lockfile을 기준으로 확인한다.
 - 앱·Node 설정·E2E의 TypeScript 검사 범위를 분리한다. E2E는 page.evaluate의 브라우저 문맥 때문에 Node와 DOM 타입을 함께 사용한다.
 - Vitest·React Testing Library·jsdom은 라우팅·포커스·Provider 캐시를 검사한다.
-- Playwright는 Chromium으로 빌드 산출물을 검증한다. 전용 preview 서버 127.0.0.1:4173과 로컬 인증 모의 서버 127.0.0.1:18081을 직접 시작하고 정리하며 기존 서버를 재사용하지 않는다. 수동 개발용 모의 서버의 기본 8081 포트와 분리한다.
+- Playwright는 재발급·서버 로그아웃을 활성화한 `.cache/e2e-dist` 산출물을 자동 빌드해 Chromium으로 검증한다. 일반 dist는 덮어쓰지 않는다. 전용 preview 서버 127.0.0.1:4173과 로컬 인증 모의 서버 127.0.0.1:18081을 직접 시작하고 정리하며 기존 서버를 재사용하지 않는다. 수동 개발용 모의 서버의 기본 8081 포트와 분리한다.
 - 개발은 127.0.0.1:5173이다. /api 프록시는 경로를 그대로 기본 localhost:8080으로 보내며 `MYSHELF_API_TARGET`으로 로컬 모의 서버를 선택할 수 있다. 공통 HTTP 함수가 /api를 한 번 붙이고 프록시는 추가·제거하지 않는다. 실제 백엔드 인증 연동은 미검증이다.
 - 운영 SPA 경로의 index.html fallback·HTTPS·쿠키·실제 API 연결은 후속 범위다. Vite preview는 운영 서버가 아니다.
 

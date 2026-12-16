@@ -1,6 +1,8 @@
 # 클라이언트 인증 — 타입 경계와 비동기 요청
 
-FE-2의 로그인·복원·갱신·로그아웃을 사례로, TypeScript 타입 설계와 비동기 제어를 먼저 읽는다. 마지막에 React 구독이 화면으로 연결되는 과정을 확인한다. 실제 Refresh·로그아웃 API는 아직 백엔드에 없고 프론트는 승인한 예정 계약으로 구현·모의 검증했다. 이 문서가 서버 구현 완료를 뜻하지 않는다.
+FE-2의 로그인·복원·갱신·로그아웃을 사례로, TypeScript 타입 설계와 비동기 제어를 먼저 읽는다. 마지막에 React 구독이 화면으로 연결되는 과정을 확인한다. 실제 Refresh API와 서버 세션 폐기는 아직 미완성이며 프론트는 승인한 예정 계약으로 구현·모의 검증했다. 이 문서가 서버 구현 완료를 뜻하지 않는다.
+
+2026-12-15 기준으로 만료 시각은 다시 필수다. 12/11의 임시 선택 필드 처리는 종료했다. 재발급·서버 로그아웃의 사용 여부는 응답 필드와 분리해 명시적 설정으로 전달한다.
 
 ## 전체 흐름과 상태의 소유자
 
@@ -14,7 +16,7 @@ CredentialsForm.submit
   → AppShell 메뉴·RequireAuth 화면 갱신, 로그인 후 내부 주소로 이동
 ```
 
-앱 시작은 AuthProvider의 effect → `session.restore()` → `refresh()` 경로다. 비밀번호는 폼에서 요청으로 전달하며 Context에 저장하지 않는다. 토큰은 AuthSession, 제출 중 표시·오류는 CredentialsForm, 복귀 주소는 Router가 담당한다. QueryClient는 사용자 전환 때 캐시를 비우지만 실제 도서 Query 연동은 아직 없다.
+앱 시작은 AuthProvider의 effect → `session.restore()` 경로다. 재발급 활성 시에만 `refresh()`를 호출하고 기본 비활성 설정에서는 비로그인으로 시작한다. 비밀번호는 폼에서 요청으로 전달하며 Context에 저장하지 않는다. 토큰은 AuthSession, 제출 중 표시·오류는 CredentialsForm, 복귀 주소는 Router가 담당한다. QueryClient는 사용자 전환 때 캐시를 비우지만 실제 도서 Query 연동은 아직 없다.
 
 코드 기준: [CredentialsForm](../../../src/features/auth/ui/CredentialsForm.tsx), [AuthSession](../../../src/features/auth/model/session.ts), [HTTP request](../../../src/shared/api/http.ts), [AuthProvider](../../../src/features/auth/ui/AuthProvider.tsx). 예정 계약 전체는 [인증 구조](../../architecture/authentication.md)에 한 번만 관리한다.
 
@@ -53,14 +55,29 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 `Record<string, unknown>`으로 좁혀도 각 필드 값은 여전히 unknown이다. 그래서 parseToken이 이어서 검사한다. 다음은 그 함수의 실제 핵심 부분이다.
 
 ```ts
-if (!isRecord(value) || typeof value.accessToken !== 'string' || !value.accessToken ||
-    typeof value.accessTokenExpiresAt !== 'string') throw new ResponseFormatError();
+if (!isRecord(value) || typeof value.accessToken !== 'string' || !value.accessToken) {
+  throw new ResponseFormatError();
+}
+if (typeof value.accessTokenExpiresAt !== 'string') throw new ResponseFormatError();
 const expiresAt = Date.parse(value.accessTokenExpiresAt);
 if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) throw new ResponseFormatError();
 return { accessToken: value.accessToken, accessTokenExpiresAt: expiresAt };
 ```
 
 문자열 필드가 있는지 확인한 뒤 날짜를 숫자로 바꿔 검사한다. 외부의 ISO 문자열과 내부의 만료 시각 숫자는 표현이 다르다. 이 변환 경계가 있어 프론트에 “로그인 후 30분”을 다시 계산하는 상수를 둘 필요가 없다.
+
+내부 Token의 `accessTokenExpiresAt: number`는 필수 필드다. 외부 응답이 이 계약을 지키는지는 앞의 런타임 검사가 확인한다. TypeScript 타입 선언만으로 서버 JSON이 검증되지는 않는다.
+
+서버가 만료 시각을 준다는 사실과 재발급 API가 준비됐다는 사실은 별개다. [AuthCapabilities](../../../src/features/auth/model/session.ts)는 다음처럼 사용 가능한 기능을 분리한다.
+
+```ts
+export interface AuthCapabilities {
+  readonly refresh: boolean;
+  readonly serverLogout: boolean;
+}
+```
+
+`readonly`는 TypeScript 코드에서 프로퍼티에 재대입하지 못하게 한다. Java의 final 필드와 비슷한 의도지만 런타임 객체를 동결하지는 않는다. [capabilities.ts](../../../src/features/auth/model/capabilities.ts)는 환경 변수 문자열을 `=== 'true'`로 비교해 boolean으로 바꾼다. `Boolean('false')`는 true이므로 사용하지 않는다. Java/Spring의 설정 객체를 생성자에 주입하는 것처럼 AuthProvider가 이 값을 AuthSession에 전달한다. Vite에서는 빌드 시 반영되므로 변경 후 개발 서버 재시작·재빌드가 필요하다.
 
 Java의 타입 캐스팅도 입력 검증이 아니듯 `value as Token`은 검증이 아니다. 특히 TypeScript의 단언은 런타임 형식 검사도 추가하지 않는다. `any`로 바꿔 오류를 없애지 않고 unknown에서 필요한 사실을 확인한다.
 
@@ -137,11 +154,11 @@ AuthProvider는 다음 실제 코드로 인증 객체를 유지하고 상태를 
 const [session] = useState(() => new AuthSession(() => {
   void queryClient.cancelQueries();
   queryClient.clear();
-}));
+}, undefined, undefined, authCapabilities));
 const state = useSyncExternalStore(session.subscribe, session.getSnapshot);
 ```
 
-useState는 새로 렌더링할 때마다 토큰·진행 중 요청이 초기화되지 않게 객체를 유지한다. 전달한 콜백은 사용자 전환 시 진행 중 Query를 취소하고 캐시를 비운다. subscribe는 변경 알림 등록, getSnapshot은 현재 상태 읽기다. Context는 이를 하위 화면에 전달한다. AuthSession의 private 필드를 바꾸는 것만으로 화면이 자동으로 바뀌지는 않는다. update가 새 상태를 만들고 구독자에게 알려야 한다.
+useState는 새로 렌더링할 때마다 토큰·진행 중 요청이 초기화되지 않게 객체를 유지한다. 전달한 콜백은 사용자 전환 시 진행 중 Query를 취소하고 캐시를 비운다. 두 undefined 인자는 기본 요청 함수·브라우저 잠금 함수를 사용한다는 뜻이다. subscribe는 변경 알림 등록, getSnapshot은 현재 상태 읽기다. Context는 이를 하위 화면에 전달한다. AuthSession의 private 필드를 바꾸는 것만으로 화면이 자동으로 바뀌지는 않는다. update가 새 상태를 만들고 구독자에게 알려야 한다.
 
 구독과 객체 수명의 React 원리는 [React 핵심](../react/state-and-lifecycle.md)에 모았다. Context에 서버 도서 목록까지 복사하지 않는 판단은 [상태 소유권 ADR](../../decisions/002-state-ownership.md)을 참고한다.
 
@@ -150,6 +167,8 @@ useState는 새로 렌더링할 때마다 토큰·진행 중 요청이 초기화
 연결 실패와 인증 무효를 구분한다. 현재 refresh의 401은 anonymous로 전환하고, 토큰이 없는 상태의 연결 실패·5xx는 unavailable로 둔다. 이미 로그인한 상태의 일시적 갱신 장애는 곧바로 사용자 캐시를 지우지 않는다. 이것은 서버 만료를 확인한 상황과 다르다.
 
 GET은 인증 실패 후 최대 한 번 재조회하지만 쓰기 요청은 자동 재실행하지 않는다. await 이후 사용자 전환을 확인하고, 후속 Query 함수는 protectedRequest와 취소 signal을 사용해야 한다. 네트워크 오류로 응답만 유실된 경우 서버에서 Refresh 교체가 끝났을 수 있으므로 무조건 반복하지 않는다.
+
+위 재발급 흐름은 해당 기능을 활성화했을 때 적용된다. 비활성 시 만료·보호 API 인증 실패에서 인증을 정리하고 자동 재발급·재실행을 하지 않는다. 서버 로그아웃 비활성 시에는 로컬만 정리하며 HttpOnly 쿠키와 서버 세션은 남는다. API 준비 상태를 응답 필드 존재 여부로 추론하지 않고 두 설정을 각각 검토한다. 응답 형식 오류와 연결 실패도 별도의 안내로 구분한다.
 
 [모델 테스트](../../../src/features/auth/model/session.test.ts)는 동시 401·쓰기 재실행 금지·늦은 응답 차단을, [화면 테스트](../../../src/features/auth/ui/auth.test.tsx)는 입력과 메뉴·보호 경계를, [브라우저 테스트](../../../e2e/auth.spec.ts)는 로컬 모의 API로 탭·쿠키를 검사한다. 어느 테스트도 실제 Spring·DB·운영 쿠키의 계약 충족을 증명하지 않는다. 실행 결과는 [FE-2 기록](../../planning/feature-fe-2-authentication.md)에 둔다.
 

@@ -20,9 +20,13 @@ export default defineConfig({
     env: { PORT: '18081' },
     reuseExistingServer: false,
   }, {
-    command: 'node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4173 --strictPort',
+    command: 'node node_modules/vite/bin/vite.js build --outDir .cache/e2e-dist && node node_modules/vite/bin/vite.js preview --outDir .cache/e2e-dist --host 127.0.0.1 --port 4173 --strictPort',
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: false,
-    env: { MYSHELF_API_TARGET: 'http://127.0.0.1:18081' },
+    env: {
+      MYSHELF_API_TARGET: 'http://127.0.0.1:18081',
+      VITE_AUTH_REFRESH_ENABLED: 'true',
+      VITE_AUTH_SERVER_LOGOUT_ENABLED: 'true',
+    },
   }],
 });
