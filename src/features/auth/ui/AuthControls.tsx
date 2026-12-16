@@ -18,11 +18,5 @@ export function AuthControls() {
   );
   if (state.status === 'authenticated') return <button disabled={busy} onClick={() => void logout()}>로그아웃</button>;
   if (state.status === 'checking') return <span role="status">로그인 확인 중…</span>;
-  if (state.status === 'unavailable') return (
-    <div role="status">
-      <span>로그인을 확인할 수 없어요.</span>{' '}
-      <button onClick={() => void session.restore()}>다시 시도</button>
-    </div>
-  );
   return <Link to="/login">로그인</Link>;
 }

@@ -41,7 +41,7 @@ describe('인증 화면', () => {
     expect(await screen.findByRole('heading', { name: '다시 만나 반가워요.' })).toBeTruthy();
   });
 
-  it('확인 실패는 재확인을 제공하고 복원 성공과 로그아웃에 따라 서재 메뉴를 바꾼다', async () => {
+  it('공개 화면의 확인 실패에는 로그인 링크를 제공하고 실제 인증 상태는 유지한다', async () => {
     const send = vi.fn().mockRejectedValueOnce(new TypeError('offline')).mockResolvedValueOnce({
       accessToken: crypto.randomUUID(), accessTokenExpiresAt: new Date(Date.now() + 60_000).toISOString(),
     }).mockResolvedValueOnce(undefined);
@@ -50,9 +50,12 @@ describe('인증 화면', () => {
     renderAuth(session, '/about');
     const navigation = within(screen.getByRole('navigation', { name: '주 메뉴' }));
     expect(navigation.queryByRole('link', { name: '내 서재' })).toBeNull();
+    expect(navigation.getByRole('link', { name: '로그인' })).toBeTruthy();
+    expect(navigation.queryByRole('status')).toBeNull();
+    expect(navigation.queryByRole('button', { name: '다시 시도' })).toBeNull();
+    expect(session.getSnapshot().status).toBe('unavailable');
     const user = userEvent.setup();
-    expect(navigation.getByRole('status').textContent).toContain('로그인을 확인할 수 없어요.');
-    await user.click(navigation.getByRole('button', { name: '다시 시도' }));
+    await act(() => session.restore());
     expect(await navigation.findByRole('link', { name: '내 서재' })).toBeTruthy();
     expect(navigation.queryByRole('link', { name: '로그인' })).toBeNull();
     await user.click(navigation.getByRole('button', { name: '로그아웃' }));

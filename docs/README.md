@@ -44,7 +44,7 @@ docs/
 | `learning/fe-1-bookshelf.md` | [상태 모델링](learning/typescript/state-modeling.md), [React 상태·생명주기](learning/react/state-and-lifecycle.md), [렌더링 보충](learning/rendering/bookshelf-prototype-notes.md) |
 | `learning/fe-2-authentication.md` | [클라이언트 인증 학습](learning/authentication/client-authentication.md) |
 
-인증 실패를 상단 메뉴에서 재시도하는 현재 동작과, 오류를 본문에서 안내하자는 대화 중 UX 제안은 구분한다. 후자는 아직 구현하지 않았다. 이 문서 정리에서 제품 동작을 바꾸지 않는다.
+문서 정리 당시에는 인증 확인 실패를 상단 메뉴에서 재시도하는 동작을 유지했다. 이후 `fix/auth-public-navigation`에서 공개 화면의 상단은 로그인 진입 링크를 제공하고, 보호 화면 본문에서만 실패·재시도를 안내하도록 수정했다. 인증 상태의 확인 실패와 비로그인 구분은 유지한다.
 
 ## 문서 정리 검증 — 2026-12-09
 

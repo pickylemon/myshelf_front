@@ -54,6 +54,24 @@ test('여러 브라우저 탭이 동시에 복원해도 토큰 교체가 충돌�
   await expect(second).toHaveURL('/login');
 });
 
+test('홈의 인증 확인 실패는 로그인 링크로 안내하고 오류는 서재 접근 시 본문에 표시한다', async ({ page }) => {
+  await page.route('**/api/auth/refresh', route => route.fulfill({ status: 503, body: 'unavailable' }));
+  await page.goto('/');
+  const navigation = page.getByRole('navigation', { name: '주 메뉴' });
+  await expect(navigation.getByRole('link', { name: '로그인', exact: true })).toBeVisible();
+  await expect(navigation.getByRole('status')).toHaveCount(0);
+  await expect(navigation.getByRole('link', { name: '내 서재', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /책으로 채우는/ })).toBeVisible();
+  await page.getByRole('link', { name: /내 서재 둘러보기/ }).click();
+  await expect(page).toHaveURL('/shelf');
+  await expect(page.getByRole('main').getByRole('heading', { name: '로그인 상태를 확인할 수 없어요.' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: '다시 확인', exact: true })).toBeVisible();
+  await expect(navigation.getByRole('status')).toHaveCount(0);
+  await navigation.getByRole('link', { name: '로그인', exact: true }).click();
+  await expect(page).toHaveURL('/login');
+  await expect(page.getByRole('button', { name: '로그인', exact: true })).toBeEnabled();
+});
+
 test('복원 연결 실패는 로그인 만료와 구분하고 재확인으로 복귀할 수 있다', async ({ page, context }) => {
   await loginForTest(context.request);
   let offline = true;
