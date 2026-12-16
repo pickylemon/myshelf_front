@@ -11,8 +11,8 @@ export function HomePage() {
           읽고 싶은 책, 오래 간직하고 싶은 이야기.<br />
           책과 기록으로 나의 취향을 쌓아가는 공간입니다.
         </p>
-        <Link className={styles.introLink} to="/about">
-          MyShelf 이야기 <span aria-hidden="true">↗</span>
+        <Link className={styles.introLink} to="/shelf">
+          내 서재 둘러보기 <span aria-hidden="true">↗</span>
         </Link>
       </div>
       <div className={styles.illustration} aria-hidden="true">
