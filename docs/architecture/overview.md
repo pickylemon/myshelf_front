@@ -1,4 +1,4 @@
-# 프론트엔드 기반 구조
+# 프론트엔드 아키텍처 개요
 
 > FE-0에서 만든 공통 기반과 이후 연결을 설명한다. FE-1 책장은 [책장 구조](bookshelf-prototype.md), FE-2 인증과 예정 API 계약은 [인증 구조](authentication.md)를 따른다. 실제 서재 데이터는 아직 연결하지 않았다.
 
@@ -16,12 +16,14 @@ main.tsx
 ```
 
 - [main.tsx](../../src/main.tsx)는 DOM의 root를 확인한 뒤 앱을 마운트하고 공통 CSS를 불러온다.
-- [AppProviders](../../src/app/AppProviders.tsx)는 앱 인스턴스마다 QueryClient를 생성·유지한다. 아직 실제 서버 조회는 없으며 API별 정책은 후속 Feature에서 정한다.
+- [AppProviders](../../src/app/AppProviders.tsx)는 앱 인스턴스마다 QueryClient를 생성·유지한다. 실제 도서 Query 연동은 아직 없으며 API별 정책은 후속 Feature에서 정한다.
 - [AppRoutes](../../src/app/AppRoutes.tsx)는 URL과 화면을 연결하며 FE-2에서 로그인·회원가입과 `/shelf`의 인증 경계를 추가했다.
 - [AppShell](../../src/app/layout/AppShell.tsx)은 레이아웃·현재 메뉴·문서 제목·화면 이동 후 본문 포커스를 담당한다.
 - pages는 콘텐츠 조합, shared/styles는 디자인 변수·전역 스타일을 담당한다. FE-1에서 추가한 features/bookshelf는 책장 모델·UI·3D를 담당한다.
 
 ## 화면·스타일
+
+상태는 서버 데이터·화면·URL·인증으로 소유자를 나눈다. 선택 근거는 [상태 소유권 ADR](../decisions/002-state-ownership.md), 학습은 [주제별 안내](../learning/README.md)를 따른다. QueryClient 캐시와 auth를 연결하는 정리 콜백은 AuthProvider가 구성하며 shared HTTP 함수는 auth를 import하지 않는다.
 
 | 경로 | 콘텐츠 |
 |---|---|

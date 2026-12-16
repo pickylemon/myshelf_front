@@ -5,6 +5,8 @@
 
 ## 책임과 상태
 
+토큰 보관·복원 전략의 선택 이유와 대안은 [ADR-001](../decisions/001-client-authentication-lifecycle.md)에 기록한다. 이 문서는 현재 프론트 흐름과 예정 계약의 기준점이다. 개념·Java 비교는 [인증 학습](../learning/authentication/client-authentication.md)에 둔다.
+
 [AuthSession](../../src/features/auth/model/session.ts)은 토큰과 인증 생명주기를 담당한다. Access Token은 객체의 private 필드에만 보관하고 localStorage·sessionStorage·쿠키·문서에 저장하지 않는다. Refresh Token은 서버가 HttpOnly 쿠키로 설정하므로 프론트 JavaScript에서 읽지 않는다. 사용자 이메일·프로필 조회 API를 임의로 추가하지 않았다.
 
 [AuthProvider](../../src/features/auth/ui/AuthProvider.tsx)는 앱마다 AuthSession 한 개를 만들고 Context로 제공한다. 변경 구독은 `useSyncExternalStore`로 연결한다. 인증 값이 바뀌면 화면이 갱신되며 서버 데이터는 Context에 복사하지 않는다. 로그아웃·로그인 전환·갱신 인증 무효 시 TanStack Query의 진행 중 조회를 취소하고 캐시를 비운다.

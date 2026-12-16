@@ -72,18 +72,22 @@ postman/mocks/auth/ # Node로 실행하는 로컬 인증 모의 API
 
 ## 문서
 
+- [문서 전체 안내](docs/README.md) — 백엔드와 같은 역할별 분류와 주제별 기준 문서
+- [학습 순서](docs/learning/README.md) — Java·Spring 개발자를 위한 TypeScript 70%·핵심 React 30%
 - [AI 협업 지침](AGENTS.md)
 - [초기 설계와 인증 목표](docs/planning/frontend-design.md)
 - [Feature 로드맵](docs/planning/roadmap.md)
 - [문서 관리 가이드](docs/documentation-guide.md)
-- [현재 앱 구조](docs/architecture/frontend-foundation.md)
+- [현재 앱 구조](docs/architecture/overview.md)
 - [FE-0 범위·검증 기록](docs/planning/feature-fe-0-foundation.md)
-- [FE-0 React·TypeScript 학습](docs/learning/fe-0-foundation.md)
+- [TypeScript 기초·FE-0 사례](docs/learning/typescript/foundation.md)
 - [FE-1 범위·검증 기록](docs/planning/feature-fe-1-bookshelf.md)
 - [책장 구조](docs/architecture/bookshelf-prototype.md)
-- [FE-1 React·TypeScript 학습](docs/learning/fe-1-bookshelf.md)
+- [타입으로 상태 모델링·FE-1 사례](docs/learning/typescript/state-modeling.md)
 - [FE-2 범위·검증·현재 인계](docs/planning/feature-fe-2-authentication.md)
 - [인증 구조·예정 API 계약](docs/architecture/authentication.md)
-- [FE-2 React·TypeScript 학습](docs/learning/fe-2-authentication.md)
+- [인증 타입·비동기 요청·FE-2 사례](docs/learning/authentication/client-authentication.md)
+- [공통 React 상태·생명주기](docs/learning/react/state-and-lifecycle.md)
+- [인증 전략 ADR](docs/decisions/001-client-authentication-lifecycle.md) · [상태 소유권 ADR](docs/decisions/002-state-ownership.md)
 
 Feature별 범위를 합의한 뒤 세부 설계·구현·검증과 브랜치 생성·로컬 커밋은 에이전트가 수행한다. Feature 완료 시 커밋 목록·주요 변경·검증 결과를 보고하고 사용자 검토 후 다음 단계 진행 여부를 결정한다. Push·PR 생성·Merge는 사용자가 직접 수행한다. 세부 Git 원칙은 [AGENTS.md](AGENTS.md)를 따른다.

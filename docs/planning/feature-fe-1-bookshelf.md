@@ -16,7 +16,7 @@
 
 ### FE-2에서 처음 할 일
 
-1. [로드맵](roadmap.md), [초기 설계의 인증 목표](frontend-design.md#4-인증-목표--백엔드-보완-필요)를 읽고 확정 목표와 미결정을 구분한다. 화면 구조가 필요할 때만 [현재 앱 구조](../architecture/frontend-foundation.md), [책장 구조](../architecture/bookshelf-prototype.md)를 확인한다. 책장은 FE-2를 이유로 재설계하지 않는다.
+1. [로드맵](roadmap.md), [초기 설계의 인증 목표](frontend-design.md#4-인증-목표--백엔드-보완-필요)를 읽고 확정 목표와 미결정을 구분한다. 화면 구조가 필요할 때만 [현재 앱 구조](../architecture/overview.md), [책장 구조](../architecture/bookshelf-prototype.md)를 확인한다. 책장은 FE-2를 이유로 재설계하지 않는다.
 2. [백엔드 협업 지침](../../../myshelf/AGENTS.md), [인증 구조](../../../myshelf/docs/architecture/authentication.md), 실제 Controller·DTO·설정·테스트와 생성 OpenAPI를 재확인한다. 마감 시 확인한 로그인 응답은 Access Token만, 설정은 30분이다. Refresh Token·재발급·서버 로그아웃은 현재 구현처럼 취급하지 않는다.
 3. 사용자에게 현재 상태·목표와의 차이·선택지·FE-2 범위와 완료 기준을 먼저 보고한다. API 경로·요청/응답·서버 저장·쿠키/CSRF·동시 갱신·실패 처리는 아직 합의가 필요하다. Access Token 15분 검토 TODO는 유지하되 승인 없이 수명을 바꾸지 않는다.
 4. 인증 계약 합의 → 별도 승인 범위에 따른 백엔드 보완 → 프론트엔드 연동 순서를 논의한다. 백엔드는 페어 프로그래밍과 해당 저장소 권한을 따르며 프론트엔드의 구현·로컬 커밋 위임을 전이하지 않는다. FE-2 구현 계획 문서는 범위 합의 후 만든다. 이번 마감은 FE-2 구현 승인이 아니다.
@@ -25,7 +25,7 @@
 
 샌드박스의 Chromium 경로 문제를 해결하려고 우회 구성·ACL·전역 npm 설정에 시간을 쓰지 않는다. 현재 기본 E2E는 사용자 일반 PowerShell에서 `npm run check` 후 `npm run test:e2e`로 재확인할 수 있다. 환경 설정·설치가 실제로 필요하면 원인과 필요한 명령만 안내한다. Push·PR·Merge는 사용자 담당이며 상태를 추정하지 않는다.
 
-학습 자료는 [FE-1 학습 문서](../learning/fe-1-bookshelf.md), 상세 환경·과거 시행착오는 아래 기록을 필요할 때만 참고한다.
+학습 자료는 [FE-1 학습 문서](../learning/typescript/state-modeling.md), 상세 환경·과거 시행착오는 아래 기록을 필요할 때만 참고한다.
 
 ### 관련 로컬 커밋
 
@@ -150,4 +150,4 @@ drawElements·drawArrays 호출을 브라우저 계측 코드로 집계했다. J
 
 초기 프로토타입의 사용자 환경 E2E 성공과 이후 실험본의 검증 범위는 위 기록을 따른다. `npm run dev`가 켜져 있으면 `/shelf`를 새로고침해 기본 방식을 확인할 수 있다.
 
-현재 API·인증·저장·자유 배치·정교한 목재 질감은 없다. 실기기 터치·스크린 리더·Firefox·WebKit·GPU 메모리는 미검증이다. 구조는 [책장 아키텍처](../architecture/bookshelf-prototype.md), 핵심 React·TypeScript 개념은 [FE-1 학습 문서](../learning/fe-1-bookshelf.md)에 정리한다.
+현재 API·인증·저장·자유 배치·정교한 목재 질감은 없다. 실기기 터치·스크린 리더·Firefox·WebKit·GPU 메모리는 미검증이다. 구조는 [책장 아키텍처](../architecture/bookshelf-prototype.md), 핵심 React·TypeScript 개념은 [FE-1 학습 문서](../learning/typescript/state-modeling.md)에 정리한다.

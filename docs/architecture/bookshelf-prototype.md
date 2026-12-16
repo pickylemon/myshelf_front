@@ -33,4 +33,4 @@ AppRoutes → ShelfPage → BookshelfExperience
 - 선반의 구역이 바뀌거나 컴포넌트가 해제될 때 직접 만든 책등·표지 텍스처를 dispose한다.
 - 정교한 GPU 성능·메모리 측정과 브라우저 조작 검증은 구분한다. 큰 3D 청크의 빌드 경고는 남아 있다.
 
-검증·제약·과거 비교는 [FE-1 기록](../planning/feature-fe-1-bookshelf.md), 핵심 개념은 [학습 문서](../learning/fe-1-bookshelf.md)를 따른다.
+검증·제약·과거 비교는 [FE-1 기록](../planning/feature-fe-1-bookshelf.md), 핵심 개념은 [학습 문서](../learning/typescript/state-modeling.md)를 따른다.

@@ -45,4 +45,4 @@ FE-1의 3D·도서 데이터, FE-2의 인증·HTTP 클라이언트·백엔드 AP
 
 ## 결과와 후속
 
-구현 설명은 [현재 앱 구조](../architecture/frontend-foundation.md), 개념은 [FE-0 학습](../learning/fe-0-foundation.md)에 정리한다. FE-1은 사용자 검토와 진행 결정 후 착수한다.
+구현 설명은 [현재 앱 구조](../architecture/overview.md), 개념은 [TypeScript 기초](../learning/typescript/foundation.md)와 [React 상태·생명주기](../learning/react/state-and-lifecycle.md)에 정리한다. FE-1은 사용자 검토와 진행 결정 후 착수한다.

@@ -3,7 +3,7 @@
 > 상태: FE-0·FE-1 완료. FE-2는 예정 API 계약으로 프론트엔드 구현·모의 검증을 완료했고 실제 백엔드 보완·연동은 남아 있다.
 > 이 문서는 목표 설계다. 현행 백엔드와 앞으로 필요한 변경을 구분한다.
 > 실제 구현 진행과 검증 상태는 [로드맵](roadmap.md)과 [FE-0 문서](feature-fe-0-foundation.md)를 기준으로 확인한다.
-> 현재 코드 구조는 [프론트엔드 기반 구조](../architecture/frontend-foundation.md)에 기록한다.
+> 현재 코드 구조는 [프론트엔드 기반 구조](../architecture/overview.md)에 기록한다.
 > 3D 책장의 실제 구조·진행 상태는 [책장 구조](../architecture/bookshelf-prototype.md)와 [FE-1 기록](feature-fe-1-bookshelf.md)을 따른다.
 
 ## 1. 개발 방향
@@ -14,6 +14,8 @@
 - 주요 설계와 Feature 범위·순서는 함께 결정하고, 확정한 Feature의 세부 구현·검증은 에이전트에 위임한다.
 
 ## 2. 기술·모듈·상태
+
+상태 소유권의 선택 근거는 [ADR-002](../decisions/002-state-ownership.md), 인증 보관·복원 전략은 [ADR-001](../decisions/001-client-authentication-lifecycle.md)을 참고한다. 기존 합의를 정리한 문서이며 새 정책을 추가한 것은 아니다.
 
 | 영역 | 합의 |
 |---|---|
